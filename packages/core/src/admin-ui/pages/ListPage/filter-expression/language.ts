@@ -1,0 +1,294 @@
+import { itemText, type CursorContext } from './cursor.ts'
+import { sigils } from './tokens.ts'
+import type { ExpressionField } from './types.ts'
+export type { ExpressionField } from './types.ts'
+
+export type Suggestion = {
+  label: string
+  detail: string
+  from: number
+  to: number
+  text: string
+  // Caret offset within `text`; defaults to its end.
+  caret?: number
+  // Open completion again after applying (the next step of a term).
+  next?: boolean
+  // Ends a value: add a separating space after it.
+  finish?: boolean
+  field?: ExpressionField
+  // Shown and applied while Shift is held.
+  negative?: { label: string; text: string }
+  // Closes the completions without editing, like Escape.
+  dismiss?: boolean
+}
+
+// Values are written bare when that round-trips, and quoted otherwise.
+export function formatValue(value: string) {
+  return /^[^\s(),"]+$/.test(value) &&
+    !sigils.some(sigil => value.startsWith(sigil)) &&
+    !value.includes('..') &&
+    value !== 'null'
+    ? value
+    : JSON.stringify(value)
+}
+
+function rank(field: ExpressionField, prefix: string) {
+  const query = prefix.toLowerCase()
+  if (!query) return 1
+  const path = field.path.toLowerCase(),
+    label = field.label.toLowerCase()
+  if (path.startsWith(query) || label.startsWith(query)) return 2
+  if (label.split(/\s+/).some(word => word.startsWith(query))) return 1.5
+  if (path.includes(query) || label.includes(query)) return 1
+  return 0
+}
+
+export function fieldSuggestions(context: CursorContext): Suggestion[] {
+  const fields = context.fields
+    .filter(field => field.kind !== 'search' && field.kind !== 'id')
+    .map(field => ({ field, rank: rank(field, context.prefix) }))
+    .filter(entry => entry.rank > 0)
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, 12)
+  return fields.map(({ field }) => {
+    // Relationships go straight to a filter of the related items, caret inside:
+    // left empty, it matches any related item.
+    const related = !!field.fields && !!field.resolveNested
+    const text = related ? `${field.path}:()` : `${field.path}:`
+    return {
+      label: field.label,
+      detail: text,
+      from: context.from,
+      to: context.to,
+      text: context.kind === 'key' ? field.path : text,
+      caret: context.kind === 'key' ? field.path.length + 1 : related ? text.length - 1 : undefined,
+      next: true,
+      field,
+      negative:
+        context.negated || context.kind === 'key'
+          ? undefined
+          : { label: `Not ${field.label.toLowerCase()}`, text: `-${text}` },
+    }
+  })
+}
+
+// Whether the current prefix begins a field name, so Enter should choose it.
+export function prefixMatchesField(context: CursorContext) {
+  return (
+    !!context.prefix &&
+    context.fields.some(
+      field => field.kind !== 'search' && field.kind !== 'id' && rank(field, context.prefix) === 2
+    )
+  )
+}
+
+export function suggestionsForContext(context: CursorContext): Suggestion[] {
+  // Items for `#…` come from the editor's search of the related list.
+  if (context.kind === 'string' || context.pick) return []
+  if (context.kind === 'element' || context.kind === 'key') {
+    const options = fieldSuggestions(context)
+    // Inside `key:(…)`: everything as at the top level, plus picking one item.
+    if (context.kind === 'element' && context.owner && !context.prefix)
+      options.unshift(pickOption(context.cursor))
+    // Right after a value: another value for the same field. A comma means "or";
+    // for to-many relationships, a second term means "and" (has both).
+    const previous = context.kind === 'element' ? context.previous : undefined
+    if (previous?.field) {
+      const path = previous.field.path
+      options.unshift({
+        label: 'Or another value',
+        detail: ',',
+        from: previous.to,
+        to: context.cursor,
+        text: ',',
+        next: true,
+      })
+      if (previous.field.kind === 'many')
+        options.splice(1, 0, {
+          label: 'And another value',
+          detail: `${path}:`,
+          from: context.cursor,
+          to: context.cursor,
+          text: `${path}:`,
+          next: true,
+        })
+    }
+    if (context.kind === 'element' && context.afterElement && 'OR'.startsWith(context.prefix))
+      options.push({
+        label: 'Match either',
+        detail: 'OR',
+        from: context.from,
+        to: context.to,
+        text: 'OR ',
+      })
+    return options
+  }
+  return valueSuggestions(context)
+}
+
+// `#(…)` picks a specific item: inside, a query of the related list (as in the
+// relationship select) whose results replace the whole `#(…)` with `#id`.
+function pickOption(at: number): Suggestion {
+  return {
+    label: 'Pick a specific item…',
+    detail: '#()',
+    from: at,
+    to: at,
+    text: '#()',
+    caret: 2,
+    next: true,
+  }
+}
+
+function valueSuggestions(context: CursorContext): Suggestion[] {
+  const term = context.term!
+  const field = context.field
+  if (!field || term.nested) return []
+  const options: Suggestion[] = []
+  // Each comma-separated entry has its own prefix, so these are per entry.
+  const entry = context.entry
+  const atStart = !entry
+  const editingSigil = !!entry?.sigil && context.cursor < entry.sigil.to
+  // The whole value is still empty: term-level choices (pick, nested) apply.
+  const termEmpty = !term.entries.length
+  // null is a whole entry: no prefix, not a range.
+  const single = !entry?.sigil && !entry?.range
+  // A value that is already complete (`verified:true|`) lists every option, to
+  // swap it; otherwise the typed text narrows them.
+  const current = context.item ? itemText(context.source, context.item).toLowerCase() : ''
+  const complete =
+    !!current &&
+    ((field.kind === 'boolean' && (current === 'true' || current === 'false')) ||
+      (field.kind === 'select' &&
+        !!field.options?.some(
+          option => option.value.toLowerCase() === current || option.label.toLowerCase() === current
+        )))
+  const query = complete ? '' : context.prefix.replace(/^"/, '').toLowerCase()
+  const value = (label: string, text: string, detail = '') => {
+    if (query && !label.toLowerCase().includes(query) && !text.toLowerCase().includes(query)) return
+    options.push({
+      label,
+      detail,
+      from: context.from,
+      to: context.to,
+      text,
+      finish: true,
+    })
+  }
+  if (!editingSigil) {
+    if (field.kind === 'boolean') {
+      value('true', 'true')
+      value('false', 'false')
+    }
+    if (field.kind === 'select')
+      for (const option of field.options ?? [])
+        value(option.label, formatValue(option.value), option.value)
+  }
+  // Fields without values to list (text, numbers) start with their default
+  // operator, which has no prefix: choosing it, or Escape, leaves the caret to
+  // type the value. On an existing prefix, it removes the prefix.
+  const fallback = field.operators.find(op => !op.sigil && op.operand === 'value')
+  const enumerable = ['boolean', 'select', 'date'].includes(field.kind) || !!field.relationship
+  if (fallback && !enumerable && (atStart || editingSigil))
+    options.push(
+      editingSigil
+        ? {
+            label: fallback.label,
+            detail: '',
+            from: entry!.from,
+            to: entry!.sigil!.to,
+            text: '',
+            next: true,
+          }
+        : {
+            label: fallback.label,
+            detail: 'esc',
+            from: context.cursor,
+            to: context.cursor,
+            text: '',
+            dismiss: true,
+          }
+    )
+  if (!editingSigil && enumerable && field.resolveNull && single) value('Is empty', 'null', 'null')
+  if ((atStart || editingSigil) && field.kind !== 'date') {
+    const seen = new Set<string>()
+    for (const operator of field.operators) {
+      if (!operator.sigil || seen.has(operator.sigil)) continue
+      seen.add(operator.sigil)
+      options.push({
+        label: operator.label,
+        detail: operator.sigil,
+        from: entry?.from ?? context.cursor,
+        to: entry?.sigil?.to ?? context.cursor,
+        text: operator.sigil,
+        next: true,
+      })
+    }
+  }
+  if (!editingSigil && !enumerable && field.resolveNull && single) value('Is empty', 'null', 'null')
+  if (atStart && field.relationship) options.unshift(pickOption(context.cursor))
+  // Related items matching a filter, with the caret inside it. Left empty, the
+  // filter matches any item: `tags:()` has any tags and `-tags:()` has none.
+  if (termEmpty && field.fields && field.resolveNested) {
+    const label = field.label.toLowerCase()
+    if (field.kind === 'many') {
+      const negation = term.node.parent?.name === 'Negation' ? term.node.parent : undefined
+      const any = negation
+        ? { from: negation.from, text: `${field.path}:()` }
+        : { from: context.cursor, text: '()' }
+      const none = negation
+        ? { from: context.cursor, text: '()' }
+        : { from: term.from, text: `-${field.path}:()` }
+      for (const [name, detail, edit] of [
+        [`Any ${label} matching…`, `${field.path}:()`, any],
+        [`No ${label} matching…`, `-${field.path}:()`, none],
+      ] as const)
+        options.push({
+          label: name,
+          detail,
+          from: edit.from,
+          to: context.cursor,
+          text: edit.text,
+          caret: edit.text.length - 1,
+          next: true,
+        })
+    } else
+      options.push({
+        label: `The ${label} matching…`,
+        detail: '()',
+        from: context.cursor,
+        to: context.cursor,
+        text: '()',
+        caret: 1,
+        next: true,
+      })
+  }
+  return options
+}
+
+// The edit for a suggestion: replace its range and place the caret.
+export function completionEdit(source: string, option: Suggestion, negative = false) {
+  const useNegative = negative && !!option.negative
+  let insert = useNegative ? option.negative!.text : option.text
+  // The negative form only adds a prefix, so the caret keeps its place after it.
+  const shift = insert.length - option.text.length
+  let caret = option.caret === undefined ? insert.length : option.caret + (useNegative ? shift : 0)
+  const to = option.to
+  if (option.finish) {
+    // A finished value is followed by exactly one space, ready for the next filter.
+    if (source[to] === ' ') caret = insert.length + 1
+    else {
+      insert += ' '
+      caret = insert.length
+    }
+  } else if (option.text === 'OR ' && source[to] === ' ') insert = 'OR'
+  return { from: option.from, to, insert, anchor: option.from + caret }
+}
+
+// A space after the last element puts the caret ready for the next filter. It is
+// not added where a space would end something unfinished (`key:`, `a,`, `-`, …).
+export function withTrailingSpace(source: string) {
+  if (!source || /\s$/.test(source) || /(:|,|\.\.|-|\(|[>=<^$])$/.test(source)) return source
+  const quotes = source.replace(/\\./g, '').split('"').length - 1
+  return quotes % 2 ? source : source + ' '
+}

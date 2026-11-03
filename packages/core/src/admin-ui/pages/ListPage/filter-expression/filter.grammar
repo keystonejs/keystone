@@ -1,0 +1,50 @@
+// Bracket-free search and filter syntax:
+//
+//   jacket repair status:draft,published count:>=3 -label:"wip" (a:1 OR b:2)
+//
+// Words are search text; `key:value` terms are filters. Terms contain no
+// whitespace: value tokens are only produced directly after the previous token
+// (see tokens.ts), so `status: draft` is an unfinished term followed by a word.
+
+@top Query { OrExpression }
+
+@external tokens words from "./tokens.ts" {
+  Key, Word, Bare, ValueString, RefValue, ItemRef, PickOpen, ValuePickOpen, Sigil, ValueComma, RangeDots, NestedOpen, Or, Minus
+}
+
+@precedence { negation }
+
+@skip { space }
+
+OrExpression { AndExpression? (Or AndExpression?)* }
+AndExpression { element+ }
+// `-` is only produced directly before its target, or at the end of the input.
+Negation { Minus (!negation (Group | Term | Search | ItemRef | Picker))? }
+Group { OpenParen OrExpression CloseParen }
+Search { Word | String }
+Term { Key Colon TermValue? }
+TermValue { ValueList | NestedQuery }
+// A comma means "or, on this field": each entry has its own prefix and is one
+// value or a range, e.g. `label:^Review,^Other` or `count:<3,10..20`.
+ValueList { Entry (ValueComma Entry?)* }
+Entry { Sigil (Item | Range)? | Item | Range }
+Range { Item RangeDots Item? }
+// `#id` picks an item; any other value of a relationship searches the related list.
+Item { Bare | ValueString | RefValue | ValuePicker }
+
+// `#(…)` is a query for picking one item, replaced by `#id` once picked. It is
+// never a filter itself. As a value its `#(` touches the colon, like other values.
+Picker { PickOpen OrExpression CloseParen }
+ValuePicker[@name=Picker] { ValuePickOpen OrExpression CloseParen }
+NestedQuery { NestedOpen OrExpression CloseParen }
+
+// `#id` on its own matches an item of the list being filtered.
+element { Negation | Group | Term | Search | ItemRef | Picker }
+
+@tokens {
+  space { $[ \t\n\r]+ }
+  String { '"' (!["\\] | "\\" _)* '"'? }
+  OpenParen { "(" }
+  CloseParen { ")" }
+  Colon { ":" }
+}

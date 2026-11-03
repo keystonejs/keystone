@@ -62,11 +62,18 @@
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
     "@babel/runtime": "^7.24.7",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
     "@graphql-ts/extend": "^2.0.0",
     "@graphql-ts/schema": "^1.0.0",
     "@graphql-typed-document-node/core": "^3.1.2",
     "@internationalized/date": "^3.12.2",
     "@keystar/ui": "catalog:",
+    "@lezer/common": "^1.5.5",
+    "@lezer/lr": "^1.4.12",
     "@nodelib/fs.walk": "^3.0.0",
     "@opentelemetry/api": "^1.9.0",
     "@sindresorhus/slugify": "^3.0.0",
@@ -86,17 +93,17 @@
     "react-stately": "catalog:"
   },
   "peerDependencies": {
+    "@keystar/ui": "catalog:",
     "@prisma/client": "^7.9.0",
     "better-sqlite3": "^12.6.0",
     "graphql": "catalog:",
     "mariadb": "^3.4.5",
+    "next": "^16.0.0",
     "pg": "^8.16.3",
     "prisma": "^7.9.0",
-    "next": "^16.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@keystar/ui": "catalog:",
     "react-aria": "catalog:",
+    "react-dom": "^19.0.0",
     "react-stately": "catalog:"
   },
   "peerDependenciesMeta": {
@@ -112,6 +119,7 @@
   },
   "devDependencies": {
     "@keystone-6/core": "workspace:^",
+    "@lezer/generator": "^1.8.1",
     "@prisma/client": "catalog:",
     "@types/apollo-upload-client": "19.0.0",
     "@types/better-sqlite3": "^7.6.13",
@@ -156,5 +164,8 @@
         "./bin/cli.js": "./bin/cli.js"
       }
     }
+  },
+  "scripts": {
+    "generate:filter-parser": "node node_modules/@lezer/generator/src/lezer-generator.cjs src/admin-ui/pages/ListPage/filter-expression/filter.grammar --typeScript --output src/admin-ui/pages/ListPage/filter-expression/parser.ts"
   }
 }

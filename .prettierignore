@@ -13,3 +13,6 @@ CHANGELOG.md
 **/.next
 **/.keystone
 **/next-env.d.ts
+# Generated Lezer parser tables
+packages/core/src/admin-ui/pages/ListPage/filter-expression/parser.ts
+packages/core/src/admin-ui/pages/ListPage/filter-expression/parser.terms.ts

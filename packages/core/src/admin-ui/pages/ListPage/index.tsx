@@ -1,23 +1,22 @@
 import isDeepEqual from 'fast-deep-equal'
 import type { GraphQLFormattedError } from 'graphql/index.js'
 import type { ParsedUrlQuery, ParsedUrlQueryInput } from 'querystring'
-import { type FormEvent, type Key, Fragment, useEffect, useId, useMemo, useState } from 'react'
+import { type Key, Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useEffectEvent } from 'react-aria/private/utils/useEffectEvent'
 
 import { ActionBar, ActionBarContainer, Item } from '@keystar/ui/action-bar'
-import { ActionButton, Button, ButtonGroup } from '@keystar/ui/button'
-import { Dialog, DialogContainer, DialogTrigger } from '@keystar/ui/dialog'
+import { ActionButton } from '@keystar/ui/button'
+import { Dialog, DialogContainer } from '@keystar/ui/dialog'
 import { Icon } from '@keystar/ui/icon'
 import { allIcons as KeystarIcons } from '@keystar/ui/icon/all'
 import { chevronDownIcon } from '@keystar/ui/icon/icons/chevronDownIcon'
 import { searchXIcon } from '@keystar/ui/icon/icons/searchXIcon'
 import { textSelectIcon } from '@keystar/ui/icon/icons/textSelectIcon'
 import { undo2Icon } from '@keystar/ui/icon/icons/undo2Icon'
-import { Box, Flex, HStack, VStack } from '@keystar/ui/layout'
+import { Box, HStack, VStack } from '@keystar/ui/layout'
 import { Menu, MenuTrigger } from '@keystar/ui/menu'
 import { ProgressCircle } from '@keystar/ui/progress'
 import { useNavigate, usePathname, useSearch } from '@keystar/ui/router'
-import { SearchField } from '@keystar/ui/search-field'
 import { Content } from '@keystar/ui/slots'
 import { css, tokenSchema } from '@keystar/ui/style'
 import {
@@ -42,7 +41,7 @@ import { CreateButtonLink } from '../../components/CreateButtonLink.tsx'
 import { EmptyState } from '../../components/EmptyState.tsx'
 import { GraphQLErrorNotice } from '../../components/GraphQLErrorNotice.tsx'
 import { PageContainer } from '../../components/PageContainer.tsx'
-import { useList } from '../../context.tsx'
+import { useKeystone, useList } from '../../context.tsx'
 import {
   deserializeItemToValue,
   getConditionalFilterFieldKeys,
@@ -52,168 +51,18 @@ import {
 } from '../../utils/index.ts'
 import { getActionArguments } from '../../utils/actionData.ts'
 import { pick } from '../../utils/pick.ts'
-import { useSearchFilter } from '../../../fields/types/relationship/views/useFilter.tsx'
-import type { ActionMeta, FieldMeta, JSONValue, ListMeta } from '../../../types/index.ts'
-import { FilterAdd } from './FilterAdd.tsx'
+import type { ActionMeta, JSONValue, ListMeta } from '../../../types/index.ts'
+import { FilterExpression } from './FilterExpression.tsx'
+import { getExpressionFields } from './filter-expression/fields.ts'
+import { compileQuery, querySource } from './filter-expression/query.ts'
+import { filterToExpression, isFilterObject } from './filter-expression/json-filter.ts'
 import { PaginationControls, snapValueToClosest } from './PaginationControls.tsx'
-import { Tag } from './Tag.tsx'
 
 type ListPageProps = { listKey: string }
 export type Filter = {
   field: string
   type: string
   value: JSONValue
-}
-
-function FilterTag({
-  filter,
-  field,
-  onChange,
-  onRemove,
-}: {
-  filter: Filter
-  field: FieldMeta
-  onChange: (filter: Filter) => void
-  onRemove: () => void
-}) {
-  const Label = field.controller.filter!.Label
-  const tagElement = (
-    <Tag onRemove={onRemove}>
-      <Text>
-        <span>{field.label} </span>
-        <Label
-          label={field.controller.filter!.types[filter.type].label}
-          type={filter.type}
-          value={filter.value}
-        />
-      </Text>
-    </Tag>
-  )
-
-  // TODO: Special "empty" types need to be documented somewhere. Filters that
-  // have no editable value, basically `null` or `!null`. Which offers:
-  // * better DX — we can avoid weird nullable types and UIs that don't make sense
-  // * better UX — users don't have to jump through mental hoops, like "is not exactly" + submit empty field
-  if (filter.type === 'empty' || filter.type === 'not_empty') return tagElement
-
-  return (
-    <DialogTrigger type="popover" mobileType="tray">
-      {tagElement}
-      {onDismiss => (
-        <FilterEdit onChange={onChange} onDismiss={onDismiss} field={field} filter={filter} />
-      )}
-    </DialogTrigger>
-  )
-}
-
-function FilterEdit({
-  filter,
-  field,
-  onChange: onAdd,
-  onDismiss,
-}: {
-  filter: Filter
-  field: FieldMeta
-  onChange: (filter: Filter) => void
-  onDismiss: () => void
-}) {
-  const formId = useId()
-  const [value, setValue] = useState(filter.value)
-  const onSubmit = (event: FormEvent) => {
-    if (event.target !== event.currentTarget) return
-    event.preventDefault()
-
-    onAdd({
-      ...filter,
-      value,
-    })
-    onDismiss()
-  }
-
-  const Filter = field.controller.filter!.Filter
-  const filterTypeLabel = field.controller.filter?.types[filter.type].label
-
-  return (
-    <Dialog>
-      <Heading>{field.label}</Heading>
-      <Content>
-        <form onSubmit={onSubmit} id={formId}>
-          <Filter
-            autoFocus
-            context="edit"
-            typeLabel={filterTypeLabel}
-            onChange={setValue}
-            type={filter.type}
-            value={value}
-          />
-        </form>
-      </Content>
-      <ButtonGroup>
-        <Button onPress={onDismiss}>Cancel</Button>
-        <Button type="submit" prominence="high" form={formId}>
-          Save
-        </Button>
-      </ButtonGroup>
-    </Dialog>
-  )
-}
-
-function getFilters(list: ListMeta, query: ParsedUrlQueryInput): Filter[] {
-  const param_ = query.filter
-  const params = Array.isArray(param_) ? param_ : typeof param_ === 'string' ? [param_] : []
-
-  if (!params.length) {
-    if (!list.initialFilter) return []
-
-    const filters: Filter[] = []
-    for (const [fieldKey, filter] of Object.entries(list.initialFilter)) {
-      const { controller } = list.fields[fieldKey]
-      for (const f of controller.filter?.parseGraphQL(filter as any as never) ?? []) {
-        filters.push({
-          field: fieldKey,
-          ...f,
-        })
-      }
-    }
-
-    return filters
-  }
-
-  const filters: Filter[] = []
-  for (const [fieldPath, field] of Object.entries(list.fields)) {
-    if (!field.isFilterable) continue
-    if (!field.controller.filter) continue
-
-    for (const filterType in field.controller.filter.types) {
-      const prefix = `${fieldPath}_${filterType}`
-      for (const queryFilter of params) {
-        if (!queryFilter.startsWith(prefix)) continue
-
-        if (queryFilter === prefix) {
-          filters.push({
-            type: filterType,
-            field: fieldPath,
-            value: null,
-          })
-          continue
-        }
-
-        const queryValue = queryFilter.slice(prefix.length + 1)
-        try {
-          const value = JSON.parse(queryValue)
-          filters.push({
-            type: filterType,
-            field: fieldPath,
-            value,
-          })
-        } catch (e) {
-          console.error('Error parsing filter', queryFilter)
-        }
-      }
-    }
-  }
-
-  return filters
 }
 
 function getSort(list: ListMeta, query: ParsedUrlQueryInput): SortDescriptor | null {
@@ -292,6 +141,28 @@ export function ListPage({ listKey }: ListPageProps) {
   const localStorageListKey = `keystone.list.${listKey}.list.page.info`
 
   const list = useList(listKey)
+  const { lists } = useKeystone()
+  const expressionFields = useMemo(() => getExpressionFields(list, lists), [list, lists])
+  const defaultQuery = useMemo(() => {
+    if (!list.initialFilter) return ''
+    if (!isFilterObject(list.initialFilter))
+      throw new Error('Configured initial filters must be an object.')
+    if (!Object.keys(list.initialFilter).length) return ''
+    const expression = filterToExpression(list.initialFilter, expressionFields)
+    if (!expression)
+      throw new Error(
+        `The configured initial filter for ${list.key} cannot be represented in the filter bar.`
+      )
+    return expression
+  }, [list, expressionFields])
+  const [filterExpression, setFilterExpression] = useState(defaultQuery)
+  const expressionResult = useMemo(() => {
+    try {
+      return { where: compileQuery(filterExpression, expressionFields), valid: true }
+    } catch {
+      return { where: {}, valid: false }
+    }
+  }, [filterExpression, expressionFields])
   const navigate = useNavigate()
   const pathname = usePathname()
   const urlSearch = useSearch()
@@ -300,25 +171,22 @@ export function ListPage({ listKey }: ListPageProps) {
     navigate(pathname + stringifyQuery(updatedQuery), { replace: true })
   })
   const [loaded, setLoaded] = useState(false)
+  const lastPersisted = useRef('')
   const [sort, setSort] = useState<SortDescriptor | null>(() => getSort(list, {}))
   const [columns, setColumns] = useState<string[]>(list.initialColumns)
-  const [filters, setFilters] = useState<Filter[]>(() => getFilters(list, {}))
   const [currentPage, setCurrentPage] = useState<number>(1)
   const [pageSize, setPageSize] = useState<number>(list.pageSize)
-  const [searchString, setSearchString] = useState('')
   const [selectedItems, setSelectedItems] = useState<Selection>(() => new Set([]))
   const [activeAction, setActiveAction] = useState<Key | null>(null)
   const [actionResult, setActionResult] = useState<ActionErrorResult | null>(null)
   const dirty = useMemo(() => {
-    const defaultFilters = getFilters(list, {})
     const defaultSort = getSort(list, {})
     return (
-      !!searchString ||
-      !isDeepEqual(filters, defaultFilters) ||
+      filterExpression !== defaultQuery ||
       !isDeepEqual(sort, defaultSort) ||
       !isDeepEqual(columns, list.initialColumns)
     )
-  }, [searchString, filters, sort, columns, list.initialColumns])
+  }, [filterExpression, defaultQuery, sort, columns, list.initialColumns])
 
   useEffect(() => {
     if (loaded) return
@@ -329,72 +197,45 @@ export function ListPage({ listKey }: ListPageProps) {
 
     setSort(getSort(list, { ...localStorageQuery, ...query }))
     setColumns(getColumns(list, { ...localStorageQuery, ...query }))
-    setFilters(getFilters(list, { ...localStorageQuery, ...query }))
+    const saved = { ...localStorageQuery, ...query }
+    setFilterExpression(querySource(saved, defaultQuery))
     setCurrentPage(getCurrentPage(list, { ...localStorageQuery, ...query }))
     setPageSize(getPageSize(list, { ...localStorageQuery, ...query }))
-    setSearchString(typeof query.search === 'string' ? query.search : '')
     setLoaded(true)
-  }, [list, loaded, localStorageListKey, query])
+  }, [list, defaultQuery, loaded, localStorageListKey, query])
 
   useEffect(() => {
     if (!loaded) return // TODO: stop this race condition properly
     const updatedQuery: ParsedUrlQueryInput = {
       ...(columns.length ? { column: columns } : {}),
       ...(sort ? { sortBy: sort.direction === 'ascending' ? sort.column : `-${sort.column}` } : {}),
-      ...(filters.length
-        ? {
-            filter: (function () {
-              const result: string[] = []
-              for (const filter of filters) {
-                if (filter.type === 'not_empty' || filter.type === 'empty') {
-                  result.push(`${filter.field}_${filter.type}`)
-                  continue
-                }
-
-                result.push(`${filter.field}_${filter.type}_${JSON.stringify(filter.value)}`)
-              }
-              return result
-            })(),
-          }
-        : {}),
       ...(currentPage > 1 ? { page: currentPage } : {}),
       ...(pageSize !== list.pageSize ? { pageSize } : {}),
-      ...(searchString ? { search: searchString } : {}),
+      q: filterExpression,
     }
 
-    localStorage.setItem(localStorageListKey, JSON.stringify(updatedQuery))
+    const serialized = JSON.stringify(updatedQuery)
+    const identity = localStorageListKey + serialized
+    // Metadata refreshes and development hot reloads must not let an unchanged
+    // older tab overwrite a query that was applied more recently in another tab.
+    if (lastPersisted.current === identity) return
+    lastPersisted.current = identity
+    try {
+      localStorage.setItem(localStorageListKey, serialized)
+    } catch {
+      // The URL remains usable when storage is blocked or full.
+    }
     replaceQuery(updatedQuery)
-  }, [
-    columns,
-    sort,
-    filters,
-    currentPage,
-    pageSize,
-    searchString,
-    list,
-    loaded,
-    localStorageListKey,
-  ])
+  }, [columns, sort, currentPage, pageSize, filterExpression, list, loaded, localStorageListKey])
 
   const allowCreate = !(list.hideCreate ?? true)
-  const isConstrained = Boolean(filters.length || query.search)
+  const isConstrained = Boolean(filterExpression)
   const readableFields = Object.values(list.fields).map(f => ({
     id: f.key,
     value: f.key,
     label: f.label,
     isDisabled: f.listView.fieldMode === 'read',
   }))
-  const visibleWhere = useMemo(
-    () =>
-      filters.map(filter => {
-        return list.fields[filter.field].controller.filter!.graphql({
-          type: filter.type,
-          value: filter.value,
-        })
-      }),
-    [list, filters]
-  )
-
   const actionsAvailable = useMemo(
     () => list.actions.filter(x => isActionAvailable(x, x.listView)),
     [list.actions]
@@ -408,11 +249,9 @@ export function ListPage({ listKey }: ListPageProps) {
     }
     return fieldKeys
   }, [actionsAvailable])
-  const search = useSearchFilter(searchString, list, list.initialSearchFields)
   const whereAnd = [
     list.hiddenFilter,
-    ...visibleWhere,
-    ...(search.length ? [{ OR: search }] : []),
+    ...(filterExpression ? [expressionResult.where] : []),
   ].filter(Boolean)
   const { data, error, refetch, loading } = useQuery(
     useMemo((): TypedDocumentNode<{
@@ -462,6 +301,7 @@ export function ListPage({ listKey }: ListPageProps) {
       `
     }, [list, list.fields, columns, actionsAvailable, actionConditionalFilterFieldKeys]),
     {
+      skip: !loaded || !expressionResult.valid,
       fetchPolicy: 'cache-and-network',
       errorPolicy: 'all',
       variables: {
@@ -506,16 +346,11 @@ export function ListPage({ listKey }: ListPageProps) {
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x))
 
-  function onAddFilter(newFilter: Filter) {
-    setFilters(prevFilters => [...prevFilters, newFilter])
-  }
-
   function resetToDefaults() {
-    const defaultFilters = getFilters(list, {})
     const defaultSort = getSort(list, {})
-    setSearchString('')
+    setFilterExpression(defaultQuery)
+    setCurrentPage(1)
     setColumns(list.initialColumns)
-    setFilters(defaultFilters)
     setSort(defaultSort)
   }
 
@@ -597,17 +432,18 @@ export function ListPage({ listKey }: ListPageProps) {
     >
       <VStack flex gap="large" paddingY="xlarge" minHeight={0} minWidth={0}>
         <HStack gap="regular" alignItems="center">
-          <SearchField
-            aria-label="Search"
-            isDisabled={isEmpty}
-            onClear={() => setSearchString('')}
-            onChange={v => setSearchString(v)}
-            placeholder="Search…"
-            value={searchString}
-            width="alias.singleLineWidth"
-            flexGrow={{ mobile: 1, tablet: 0 }}
-          />
-          <FilterAdd listKey={listKey} onAdd={onAddFilter} isDisabled={isEmpty} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <FilterExpression
+              listKey={listKey}
+              fields={expressionFields}
+              value={filterExpression}
+              onApply={expression => {
+                setFilterExpression(expression)
+                setCurrentPage(1)
+                setSelectedItems(new Set())
+              }}
+            />
+          </div>
           <MenuTrigger>
             <ActionButton isDisabled={isEmpty}>
               <Text>Columns</Text>
@@ -637,32 +473,17 @@ export function ListPage({ listKey }: ListPageProps) {
               <Tooltip>Reset to defaults</Tooltip>
             </TooltipTrigger>
           ) : null}
-          {loading && <ProgressCircle aria-label="Loading…" size="small" isIndeterminate />}
+          <span
+            aria-hidden={!loading}
+            style={{
+              display: 'inline-flex',
+              flexShrink: 0,
+              visibility: loading ? 'visible' : 'hidden',
+            }}
+          >
+            <ProgressCircle aria-label="Loading…" size="small" isIndeterminate />
+          </span>
         </HStack>
-
-        {filters.length ? (
-          <Flex gap="small" wrap>
-            {filters.map((filter, i) => {
-              const field = list.fields[filter.field]
-              function onRemove() {
-                setFilters(prevFilters => prevFilters.filter(f => f !== filter))
-              }
-              function onChange(updatedFilter: Filter) {
-                setFilters(prevFilters => [...prevFilters.filter(f => f !== filter), updatedFilter])
-              }
-
-              return (
-                <FilterTag
-                  key={i}
-                  field={field}
-                  filter={filter}
-                  onChange={onChange}
-                  onRemove={onRemove}
-                />
-              )
-            })}
-          </Flex>
-        ) : null}
 
         <GraphQLErrorNotice errors={[error]} />
 

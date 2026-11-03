@@ -1,5 +1,5 @@
 import { getContext } from '@keystone-6/core/context'
-import { authors, posts } from '../example-data'
+import { authors, posts } from './sample-data'
 import config from './keystone'
 import * as PrismaModule from './generated/prisma/client'
 
@@ -22,6 +22,12 @@ async function main() {
 
   for (const post of posts) {
     console.log(`📝 Adding post: ${post.title}`)
+
+    const existing = await context.db.Post.findMany({
+      where: { title: { equals: post.title } },
+      take: 1,
+    })
+    if (existing.length) continue
 
     const authorsList = await context.db.Author.findMany({
       where: { name: { equals: post.author } },
