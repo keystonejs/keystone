@@ -8,7 +8,7 @@ const authors = [
   { id: 'author-2', label: 'Emily Brontë' },
 ]
 
-it('builds a term from a field, then a value, then moves on', async () => {
+it('builds a term from a field, then a value, then moves on with space', async () => {
   const editor = await makeEditor('|', fields)
   await editor.type('sta')
   expect(editor.snapshot()).toMatchInlineSnapshot(`
@@ -20,28 +20,47 @@ it('builds a term from a field, then a value, then moves on', async () => {
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     status:|
 
-    [x] Draft          draft
-    [ ] Published  published
-    [ ] In review  in review
-    [ ] Is empty        null
+    [x]   Draft          draft
+    [ ]   Published  published
+    [ ]   In review  in review
+    [ ]   Is empty        null
   `)
   await editor.press('ArrowDown')
   await editor.press('Enter')
   expect(editor.snapshot()).toMatchInlineSnapshot(`
-    status:published |
+    status:published|
 
-    [ ] Or another value          ,
-    [ ] Label                label:
-    [ ] Status              status:
-    [ ] Count                count:
-    [ ] Done                  done:
-    [ ] Finish by         finishBy:
-    [ ] Author            author:()
-    [ ] Tags                tags:()
-    [ ] Match either             OR
+    [ ]   Draft          draft
+    [x] ✓ Published  published
+    [ ]   In review  in review
+    [ ]   Is empty        null
   `)
+  // Select values toggle: the highlight stays to toggle again or move on.
+  await editor.press('ArrowUp')
   await editor.press('Enter')
-  expect(editor.applied).toHaveBeenCalledWith('status:published ')
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    status:published,draft|
+
+    [x] ✓ Draft          draft
+    [ ] ✓ Published  published
+    [ ]   In review  in review
+    [ ]   Is empty        null
+  `)
+  await editor.press('ArrowDown')
+  await editor.press('Enter')
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    status:draft|
+
+    [ ] ✓ Draft          draft
+    [x]   Published  published
+    [ ]   In review  in review
+    [ ]   Is empty        null
+  `)
+  // Space ends the filter, then Enter applies.
+  await editor.type(' ')
+  expect(editor.snapshot().content).toBe('status:draft |')
+  await editor.press('Enter')
+  expect(editor.applied).toHaveBeenCalledWith('status:draft ')
 })
 
 it('applies plain search with Enter instead of an untouched suggestion', async () => {
@@ -75,10 +94,14 @@ it('selects the matching value as it is typed', async () => {
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     status:pub|
 
-    [x] Published  published
+    [x]   Published  published
   `)
   await editor.press('Enter')
-  expect(editor.snapshot().content).toBe('status:published |')
+  expect(editor.snapshot().content).toBe('status:published|')
+  // Typing after a comma narrows the options again; the typed text is replaced.
+  await editor.type(',dr')
+  await editor.press('Enter')
+  expect(editor.snapshot().content).toBe('status:published,draft|')
 })
 
 it('offers the other values for a complete one, without taking Enter', async () => {
@@ -99,10 +122,10 @@ it('joins a typed comma onto the value before it', async () => {
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     status:draft,|
 
-    [x] Draft          draft
-    [ ] Published  published
-    [ ] In review  in review
-    [ ] Is empty        null
+    [x] ✓ Draft          draft
+    [ ]   Published  published
+    [ ]   In review  in review
+    [ ]   Is empty        null
   `)
 })
 
@@ -303,10 +326,11 @@ it('shows the keyboard hints that apply to the open completions', async () => {
     editor.view.dom.querySelector('.cm-tooltip-autocomplete')?.getAttribute('data-hints')
   const field = await makeEditor('sta|', fields)
   await vi.waitFor(() => expect(hints(field)).toBe('↵ choose   ↑↓ move   ⇧ exclude   esc close'))
-  // Value suggestions have no Shift form, so the full shortcut is shown.
+  // Value suggestions have no Shift form, so the full shortcut is shown. Select
+  // options toggle, and space finishes the filter.
   const value = await makeEditor('status:pub|', fields)
   await vi.waitFor(() =>
-    expect(hints(value)).toBe('↵ choose   ↑↓ move   Alt+⇧N exclude   esc close')
+    expect(hints(value)).toBe('↵ toggle   ↑↓ move   space done   Alt+⇧N exclude   esc close')
   )
   const negated = await makeEditor('-status:pub|', fields)
   await vi.waitFor(() => expect(hints(negated)).toContain('Alt+⇧N include'))

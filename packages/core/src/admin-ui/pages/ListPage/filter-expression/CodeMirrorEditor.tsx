@@ -59,6 +59,9 @@ export type EditorDateContext = DateContext & {
   choose: (values: string[], close?: boolean) => void
 }
 const refresh = StateEffect.define<null>()
+// Keystar's checkIcon, as the Columns menu shows it for selected items.
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
 const refreshItems = StateEffect.define<null>()
 
 class ReferenceWidget extends WidgetType {
@@ -164,6 +167,10 @@ export function CodeMirrorEditor(props: {
     }
     let lastPickerItems: RelatedItem[] = []
     const negativeDetails = new WeakMap<Completion, string>()
+    // Select options that toggle, and whether each is in the value list.
+    const checkedOptions = new WeakMap<Completion, boolean>()
+    // The select option just toggled, for the source it produced.
+    let toggled: { source: string; label: string } | undefined
     // Exclude forms shown while Shift is held: the label and the inserted text.
     const negativeLabels = new WeakMap<Completion, { label: string; detail: string }>()
     const itemOptions = new WeakSet<Completion>()
@@ -175,9 +182,17 @@ export function CodeMirrorEditor(props: {
       const tooltip = view.dom.querySelector('.cm-tooltip-autocomplete')
       if (!tooltip) return
       const options = currentCompletions(view.state)
+      const selected = selectedCompletionIndex(view.state)
+      // Select options toggle, and space finishes the filter.
+      const toggling = options.some(option => checkedOptions.has(option))
       const hints = [
-        selectedCompletionIndex(view.state) === null ? '↵ apply' : '↵ choose',
+        selected === null
+          ? '↵ apply'
+          : checkedOptions.has(options[selected])
+            ? '↵ toggle'
+            : '↵ choose',
         '↑↓ move',
+        ...(toggling ? ['space done'] : []),
       ]
       const shiftExcludes = options.some(option => negativeLabels.has(option))
       if (shiftExcludes) hints.push('⇧ exclude')
@@ -223,10 +238,23 @@ export function CodeMirrorEditor(props: {
       if (option.item && option.field?.relationship)
         current.current.onReference(option.field.relationship.listKey, option.item)
       const edit = completionEdit(view.state.doc.toString(), option, shiftHeld)
+      // A toggled select option stays highlighted, to toggle again or move on.
+      toggled =
+        option.checked === undefined
+          ? undefined
+          : {
+              source:
+                view.state.doc.toString().slice(0, edit.from) +
+                edit.insert +
+                view.state.doc.toString().slice(edit.to),
+              label: option.label,
+            }
       view.dispatch({
         changes: { from: edit.from, to: edit.to, insert: edit.insert },
         selection: { anchor: edit.anchor },
-        userEvent: 'input.complete',
+        // A toggle keeps the menu up until its new results replace it, rather
+        // than closing and reopening it (as with the exclude shortcut).
+        userEvent: toggled ? 'input.type' : 'input.complete',
       })
       navigated = false
       completionDismissed = false
@@ -247,6 +275,7 @@ export function CodeMirrorEditor(props: {
           detail: option.negative.text,
         })
       negativeDetails.set(completion, option.detail)
+      if (option.checked !== undefined) checkedOptions.set(completion, option.checked)
       return completion
     }
 
@@ -386,8 +415,13 @@ export function CodeMirrorEditor(props: {
       const selected = selectedCompletionIndex(view.state)
       const cursor = resolveCursor(source, head, current.current.fields)
       let desired: number | null = null
+      const again =
+        toggled?.source === source
+          ? options.findIndex(option => option.label === toggled!.label)
+          : -1
       const firstItem = options.findIndex(option => itemOptions.has(option))
-      if (cursor.pick || (cursor.required && cursor.field?.relationship))
+      if (again >= 0) desired = again
+      else if (cursor.pick || (cursor.required && cursor.field?.relationship))
         desired = firstItem >= 0 ? firstItem : 0
       else if (cursor.required) desired = 0
       else if (
@@ -686,6 +720,17 @@ export function CodeMirrorEditor(props: {
                 render(completion) {
                   const wrapper = document.createElement('span')
                   wrapper.className = 'cm-filter-completion-label'
+                  // Like a multiple-selection menu (the Columns menu): a check at
+                  // the start of selected options, and its space on the others.
+                  const checked = checkedOptions.get(completion)
+                  if (checked !== undefined) {
+                    const box = document.createElement('span')
+                    box.className = 'cm-filter-completion-check'
+                    box.dataset.checked = String(checked)
+                    box.setAttribute('aria-hidden', 'true')
+                    if (checked) box.innerHTML = CHECK_ICON
+                    wrapper.appendChild(box)
+                  }
                   const positive = document.createElement('span')
                   positive.textContent = completion.displayLabel ?? completion.label
                   wrapper.appendChild(positive)
@@ -919,11 +964,16 @@ export function CodeMirrorEditor(props: {
             },
             '.cm-line': { padding: '0 12px' },
             '.cm-scroller': { overflow: 'auto', lineHeight: '22px' },
-            '.cm-completion-section': {
-              padding: '6px 10px',
+            // Section headings as in keystar's menus.
+            '.cm-completion-section, completion-section': {
+              display: 'block',
+              paddingBlock: tokenSchema.size.space.regular,
+              paddingInline: tokenSchema.size.space.medium,
               color: tokenSchema.color.foreground.neutralSecondary,
-              fontSize: '12px',
-              borderTop: `1px solid ${tokenSchema.color.border.neutral}`,
+              fontSize: tokenSchema.typography.text.small.size,
+              fontWeight: tokenSchema.typography.fontWeight.medium,
+              textTransform: 'uppercase',
+              borderTop: `${tokenSchema.size.border.regular} solid ${tokenSchema.color.border.muted}`,
             },
             '.cm-filter-keyword, .cm-filter-operator': {
               color: 'light-dark(#7541b5, #c4a7ff)',
@@ -933,6 +983,21 @@ export function CodeMirrorEditor(props: {
             '.cm-filter-literal': { color: 'light-dark(#9a5900, #efbd76)' },
             '.cm-filter-value': { color: tokenSchema.color.foreground.positive },
             '.cm-filter-punctuation': { color: tokenSchema.color.foreground.neutralSecondary },
+            '.cm-filter-completion-check': {
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: '0',
+              width: tokenSchema.size.icon.medium,
+              height: tokenSchema.size.icon.regular,
+              marginInlineEnd: tokenSchema.size.space.regular,
+              verticalAlign: 'middle',
+            },
+            '.cm-filter-completion-check svg': {
+              width: tokenSchema.size.icon.regular,
+              height: tokenSchema.size.icon.regular,
+              stroke: tokenSchema.color.alias.foregroundSelected,
+            },
             '.cm-filter-error': {
               textDecoration: 'underline wavy',
               textDecorationColor: tokenSchema.color.foreground.critical,
@@ -959,28 +1024,28 @@ export function CodeMirrorEditor(props: {
               fontFamily: 'inherit',
               fontSize: '12px',
             },
+            // The popover and menu items follow keystar's Popover and ListItem.
             '.cm-tooltip': {
-              backgroundColor: tokenSchema.color.background.canvas,
-              color: tokenSchema.color.foreground.neutral,
-              border: `1px solid ${tokenSchema.color.border.neutral}`,
-              borderRadius: '6px',
-              boxShadow: '0 8px 24px #0002',
+              backgroundColor: tokenSchema.color.background.surface,
+              color: tokenSchema.color.alias.foregroundIdle,
+              border: `${tokenSchema.size.border.regular} solid ${tokenSchema.color.border.emphasis}`,
+              borderRadius: tokenSchema.size.radius.medium,
+              filter: `drop-shadow(0 1px 4px ${tokenSchema.color.shadow.regular})`,
             },
             '.cm-tooltip-autocomplete': {
-              padding: '4px',
+              padding: '0',
               minWidth: '320px',
               maxWidth: 'min(640px, 90vw)',
-              borderRadius: '8px',
               fontFamily: tokenSchema.typography.fontFamily.base,
             },
             '.cm-tooltip-autocomplete[data-hints]::after': {
               content: 'attr(data-hints)',
               display: 'block',
-              marginTop: '4px',
-              padding: '6px 10px 2px',
-              borderTop: `1px solid ${tokenSchema.color.border.muted}`,
+              paddingBlock: tokenSchema.size.space.regular,
+              paddingInline: tokenSchema.size.space.medium,
+              borderTop: `${tokenSchema.size.border.regular} solid ${tokenSchema.color.border.muted}`,
               color: tokenSchema.color.foreground.neutralTertiary,
-              fontSize: '12px',
+              fontSize: tokenSchema.typography.text.small.size,
               lineHeight: '16px',
               whiteSpace: 'pre-wrap',
               wordSpacing: '2px',
@@ -990,17 +1055,30 @@ export function CodeMirrorEditor(props: {
             '.cm-tooltip.cm-tooltip-autocomplete > ul': {
               fontFamily: tokenSchema.typography.fontFamily.base,
               maxHeight: '280px',
-              padding: '0',
+              paddingBlock: tokenSchema.size.space.small,
               minWidth: '100%',
             },
             '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
-              padding: '8px 10px',
-              borderRadius: '4px',
+              position: 'relative',
+              marginInline: tokenSchema.size.space.small,
+              paddingBlock: tokenSchema.size.space.regular,
+              paddingInline: tokenSchema.size.space.regular,
+              borderRadius: tokenSchema.size.radius.small,
               display: 'flex',
               alignItems: 'center',
-              gap: '16px',
-              fontSize: '14px',
-              lineHeight: '20px',
+              gap: tokenSchema.size.space.medium,
+              color: tokenSchema.color.alias.foregroundIdle,
+              cursor: 'default',
+              fontSize: tokenSchema.typography.text.regular.size,
+              lineHeight: tokenSchema.size.icon.regular,
+            },
+            '.cm-tooltip.cm-tooltip-autocomplete > ul > li:hover': {
+              backgroundColor: tokenSchema.color.alias.backgroundHovered,
+              color: tokenSchema.color.alias.foregroundHovered,
+            },
+            '.cm-tooltip.cm-tooltip-autocomplete > ul > li:active': {
+              backgroundColor: tokenSchema.color.alias.backgroundPressed,
+              color: tokenSchema.color.alias.foregroundPressed,
             },
             '.cm-completionLabel': { display: 'none' },
             '.cm-filter-completion-negative': { display: 'none' },
@@ -1012,13 +1090,25 @@ export function CodeMirrorEditor(props: {
               fontFamily: tokenSchema.typography.fontFamily.base,
               flexShrink: '0',
             },
+            // The highlighted option, like keystar's focused item: its background
+            // and an accent bar at the start.
             '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
-              backgroundColor: tokenSchema.color.background.surfaceSecondary,
-              color: tokenSchema.color.foreground.neutral,
+              backgroundColor: tokenSchema.color.alias.backgroundHovered,
+              color: tokenSchema.color.alias.foregroundHovered,
             },
+            '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]::before': {
+              content: '""',
+              position: 'absolute',
+              insetBlock: tokenSchema.size.space.xsmall,
+              insetInlineStart: `calc(-1 * ${tokenSchema.size.space.small})`,
+              width: tokenSchema.size.space.xsmall,
+              borderRadius: tokenSchema.size.space.xsmall,
+              backgroundColor: tokenSchema.color.background.accentEmphasis,
+            },
+            // Like a keystar menu item's keyboard shortcut.
             '.cm-completionDetail': {
-              color: tokenSchema.color.foreground.neutralSecondary,
-              fontSize: '12px',
+              color: tokenSchema.color.foreground.neutralTertiary,
+              fontSize: tokenSchema.typography.text.small.size,
               marginLeft: 'auto',
               fontFamily: tokenSchema.typography.fontFamily.code,
               overflow: 'hidden',

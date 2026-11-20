@@ -204,6 +204,13 @@ function visibleLabel(option: Element) {
   const label = option.querySelector('.cm-filter-completion-label')!
   return Array.from(label.children)
     .filter(child => getComputedStyle(child).display !== 'none')
-    .map(child => child.textContent)
+    .map(child =>
+      // A select option's check: ✓ when selected, its space otherwise.
+      child instanceof HTMLElement && child.dataset.checked
+        ? child.dataset.checked === 'true'
+          ? '✓ '
+          : '  '
+        : child.textContent
+    )
     .join('')
 }

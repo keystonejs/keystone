@@ -20,6 +20,8 @@ export type Suggestion = {
   negative?: { label: string; text: string }
   // Closes the completions without editing, like Escape.
   dismiss?: boolean
+  // A select option that toggles in or out of the value list: whether it's in.
+  checked?: boolean
 }
 
 // Values are written bare when that round-trips, and quoted otherwise.
@@ -180,9 +182,20 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
       value('true', 'true')
       value('false', 'false')
     }
-    if (field.kind === 'select')
-      for (const option of field.options ?? [])
-        value(option.label, formatValue(option.value), option.value)
+    if (field.kind === 'select') {
+      for (const option of field.options ?? []) {
+        const label = option.label
+        if (
+          query &&
+          !label.toLowerCase().includes(query) &&
+          !option.value.toLowerCase().includes(query)
+        )
+          continue
+        options.push(selectToggle(context, complete, label, option.value, [option.value, label]))
+      }
+      if (field.resolveNull && single && (!query || 'is empty null'.includes(query)))
+        options.push(selectToggle(context, complete, 'Is empty', 'null', ['null']))
+    }
   }
   // Fields without values to list (text, numbers) start with their default
   // operator, which has no prefix: choosing it, or Escape, leaves the caret to
@@ -209,7 +222,8 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
             dismiss: true,
           }
     )
-  if (!editingSigil && enumerable && field.resolveNull && single) value('Is empty', 'null', 'null')
+  if (!editingSigil && enumerable && field.kind !== 'select' && field.resolveNull && single)
+    value('Is empty', 'null', 'null')
   if ((atStart || editingSigil) && field.kind !== 'date') {
     const seen = new Set<string>()
     for (const operator of field.operators) {
@@ -267,6 +281,48 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
 }
 
 // The edit for a suggestion: replace its range and place the caret.
+// Select values are a set to tick: an option toggles in or out of the comma
+// list, replacing any partly typed entry, and the menu stays open. Space ends
+// the filter as usual.
+function selectToggle(
+  context: CursorContext,
+  complete: boolean,
+  label: string,
+  value: string,
+  matches: string[]
+): Suggestion {
+  const term = context.term!
+  const source = context.source
+  // The entry at the caret is typed text to replace, unless it's already a value.
+  const typed = context.item && !complete ? context.item : undefined
+  const items = term.items.filter(item => item !== typed)
+  const isThis = (item: (typeof items)[number]) => {
+    const raw = source.slice(item.from, item.to)
+    const text = raw === 'null' ? 'null' : itemText(source, item)
+    return matches.some(match => match.toLowerCase() === text.toLowerCase())
+  }
+  const checked = items.some(isThis)
+  const entries = items.map(item => source.slice(item.from, item.to))
+  const insert = value === 'null' ? 'null' : formatValue(value)
+  if (checked) entries.splice(0, entries.length, ...entries.filter((_, i) => !isThis(items[i])))
+  else
+    entries.splice(
+      typed ? items.filter(item => item.from < typed.from).length : entries.length,
+      0,
+      insert
+    )
+  const from = term.colon?.to ?? term.key.to
+  return {
+    label,
+    detail: value,
+    from,
+    to: Math.max(from, term.value?.to ?? from, context.cursor),
+    text: entries.join(','),
+    checked,
+    next: true,
+  }
+}
+
 export function completionEdit(source: string, option: Suggestion, negative = false) {
   const useNegative = negative && !!option.negative
   let insert = useNegative ? option.negative!.text : option.text
