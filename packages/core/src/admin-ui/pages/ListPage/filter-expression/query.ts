@@ -46,7 +46,7 @@ export function selectionWrapEdit(source: string, from: number, to: number, nega
   return { from: target.from, to: target.to, insert }
 }
 
-// The innermost element (a term, group, word, `#id` or negation of one) the
+// The innermost element (a term, group, word, picker or negation of one) the
 // caret is in or touching.
 export function elementAt(source: string, cursor: number) {
   let found: SyntaxNode | undefined

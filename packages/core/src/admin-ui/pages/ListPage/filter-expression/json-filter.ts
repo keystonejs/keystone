@@ -141,11 +141,15 @@ export function filterToExpression(
 
   function term(field: ExpressionField, value: unknown, available: ExpressionField[]) {
     const expected = { [field.path]: value }
-    // Related items are written as `#id` references.
-    const asText = (value: unknown) => {
-      const text = asValue(value)
-      return text !== undefined && field.relationship ? `#${String(value)}` : text
-    }
+    // Related items are nested `key:(id:a1)` filters, written by render().
+    const asText = (value: unknown) =>
+      field.kind === 'id'
+        ? typeof value === 'string' || typeof value === 'number'
+          ? formatValue(String(value))
+          : undefined
+        : field.relationship
+          ? undefined
+          : asValue(value)
     const candidates: string[] = [`${field.path}:null`]
     if (field.fields && isFilterObject(value)) {
       const inner = field.kind === 'many' ? value.some : value

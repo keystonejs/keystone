@@ -266,8 +266,8 @@ it('picks a related item with a #( ) query, like the relationship select', async
 
     [ ] Name              name:
     [ ] Verified      verified:
-    [x] Jane Austen   #author-1
-    [ ] Emily Brontë  #author-2
+    [x] Jane Austen    author-1
+    [ ] Emily Brontë   author-2
   `)
   await editor.type('jan')
   expect(search).toHaveBeenLastCalledWith(
@@ -275,7 +275,7 @@ it('picks a related item with a #( ) query, like the relationship select', async
     'jan'
   )
   await editor.press('Enter')
-  expect(editor.snapshot().content).toBe('author:#author-1 |')
+  expect(editor.snapshot().content).toBe('author:(id:author-1) |')
   expect(onReference).toHaveBeenCalledWith('Author', authors[0])
 })
 
@@ -289,6 +289,7 @@ it('works inside a relationship filter as at the top level, plus picking an item
     [ ] Pick a specific item…        #()
     [ ] Name                       name:
     [ ] Verified               verified:
+    [ ] ID                           id:
   `)
   // A field prefix highlights the field; other words are a search of authors.
   await editor.type('ver')
@@ -306,7 +307,7 @@ it('works inside a relationship filter as at the top level, plus picking an item
     'verified:true ja'
   )
   await picking.press('Enter')
-  expect(picking.snapshot().content).toBe('author:(#author-1) |')
+  expect(picking.snapshot().content).toBe('author:(id:author-1) |')
 })
 
 it('applies a relationship search typed without picking an item', async () => {
@@ -315,45 +316,77 @@ it('applies a relationship search typed without picking an item', async () => {
   expect(editor.applied).toHaveBeenCalledWith('author:jan')
 })
 
-it('picks an item with # after a relationship key, or on its own', async () => {
+it('picks an item of the list itself with #( ) on its own, and # is otherwise text', async () => {
   const search = vi.fn(async () => authors)
-  const editor = await makeEditor('author:#ja|', fields, { search })
-  expect(search).toHaveBeenLastCalledWith(
-    fields.find(f => f.path === 'author'),
-    'ja'
-  )
-  expect(editor.snapshot()).toMatchInlineSnapshot(`
-    author:#ja|
-
-    [x] Jane Austen   #author-1
-    [ ] Emily Brontë  #author-2
-  `)
-  await editor.press('Enter')
-  expect(editor.snapshot().content).toBe('author:#author-1 |')
-  const own = await makeEditor('#|', fields, { search })
+  const own = await makeEditor('#(|)', fields, { search })
   expect(search).toHaveBeenLastCalledWith(
     fields.find(f => f.kind === 'id'),
     ''
   )
   await own.press('Enter')
-  expect(own.snapshot().content).toBe('#author-1 |')
+  expect(own.snapshot().content).toBe('id:author-1 |')
+  // As id:'s value, the pick is an entry, and another can follow a comma.
+  const value = await makeEditor('id:#(|)', fields, { search })
+  await value.press('Enter')
+  expect(value.snapshot().content).toBe('id:author-1 |')
+  const more = await makeEditor('id:p1,#(|)', fields, { search })
+  await more.press('Enter')
+  expect(more.snapshot().content).toBe('id:p1,author-1 |')
+  // `#ja` is a search, not a pick.
+  const text = await makeEditor('author:#ja|', fields, { search })
+  expect(text.snapshot().autocomplete).toEqual([])
 })
 
 it('shows looked-up references as chips, and unknown items as such', async () => {
-  const editor = await makeEditor('author:#author-1 author:#gone #p1 author:#pending |', fields, {
-    labels: new Map([
-      ['Author:author-1', 'Jane Austen'],
-      ['Author:gone', null],
-      ['Post:p1', 'First post'],
-    ]),
-  })
+  const editor = await makeEditor(
+    'author:(id:author-1) author:(id:gone) id:p1,p2 author:(id:pending) |',
+    fields,
+    {
+      labels: new Map([
+        ['Author:author-1', 'Jane Austen'],
+        ['Author:gone', null],
+        ['Post:p1', 'First post'],
+        ['Post:p2', 'Second post'],
+      ]),
+    }
+  )
   const chips = Array.from(editor.view.dom.querySelectorAll('.cm-filter-reference'))
   expect(chips.map(chip => chip.firstChild?.textContent)).toEqual([
     'Jane Austen',
     'Unknown author',
     'First post',
+    'Second post',
   ])
   expect(chips[0].querySelector('a')?.getAttribute('href')).toBe('/authors/author-1')
+  // A pill replaces the `="…"` entry; `id:` and commas stay text.
+  expect(editor.view.contentDOM.textContent).toContain('author:(id:Jane Austen↗)')
+  expect(editor.view.contentDOM.textContent).toContain('id:First post↗,Second post↗')
+})
+
+it('shows a pill as its text while a selection overlaps it', async () => {
+  const editor = await makeEditor('id:p1,p2 jacket|', fields, {
+    labels: new Map([
+      ['Post:p1', 'First post'],
+      ['Post:p2', 'Second post'],
+    ]),
+  })
+  const pills = () =>
+    Array.from(editor.view.dom.querySelectorAll('.cm-filter-reference')).map(
+      pill => pill.firstChild?.textContent
+    )
+  expect(pills()).toEqual(['First post', 'Second post'])
+  // Selecting across the second pill shows it as text; the first stays.
+  editor.view.dispatch({ selection: { anchor: 7, head: 12 } })
+  expect(pills()).toEqual(['First post'])
+  expect(editor.view.contentDOM.textContent).toContain('id:First post↗,p2 jacket')
+  editor.view.dispatch({ selection: { anchor: 15 } })
+  expect(pills()).toEqual(['First post', 'Second post'])
+  // Clicking a pill selects it, so it shows as text, ready to edit or replace.
+  editor.view.dom
+    .querySelector('.cm-filter-reference')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  expect(pills()).toEqual(['Second post'])
+  expect(editor.view.state.selection.main).toMatchObject({ from: 3, to: 5 })
 })
 
 it('formats, moves search words first and applies on blur', async () => {
@@ -469,9 +502,9 @@ it('lists filters for narrowing the picker results first, with the first result 
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     sta|
 
-    [ ] Status          status:
-    [x] Jane Austen   #author-1
-    [ ] Emily Brontë  #author-2
+    [ ] Status         status:
+    [x] Jane Austen   author-1
+    [ ] Emily Brontë  author-2
   `)
   await editor.press('Enter')
   expect(onPick).toHaveBeenCalledWith(authors[0])

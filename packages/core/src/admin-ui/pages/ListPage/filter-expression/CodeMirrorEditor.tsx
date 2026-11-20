@@ -105,22 +105,12 @@ class ReferenceWidget extends WidgetType {
     const chip = document.createElement('span')
     chip.className = 'cm-filter-reference'
     chip.textContent = this.label
-    chip.title = this.reference + ' · Double-click to replace'
+    chip.title = this.reference + ' · Click to edit or replace'
     chip.setAttribute('aria-label', `${this.label}, ${this.reference}`)
     chip.addEventListener('mousedown', event => {
       if ((event.target as HTMLElement).closest('a')) return
       event.preventDefault()
       view.dispatch({ selection: EditorSelection.range(this.from, this.to) })
-      view.focus()
-      startCompletion(view)
-    })
-    chip.addEventListener('dblclick', event => {
-      if ((event.target as HTMLElement).closest('a')) return
-      event.preventDefault()
-      view.dispatch({
-        changes: { from: this.from, to: this.to, insert: '' },
-        selection: { anchor: this.from },
-      })
       view.focus()
       startCompletion(view)
     })
@@ -353,13 +343,14 @@ export function CodeMirrorEditor(props: {
       const editingSigil = !!cursor.entry?.sigil && cursor.cursor < cursor.entry.sigil.to
       const options: Option[] =
         cursor.date && cursor.kind === 'value' && !editingSigil ? [] : suggestionsForContext(cursor)
-      // Related items are suggested only when picking one: after `#`, or when an
-      // item chip is selected to replace it. Picking inside `key:(…)` finishes the
-      // filter: `author:(#ja|)` → `author:(#a1) |`.
-      // Inside `#(…)` the query is the select's: filters above the results, the
-      // first result highlighted, and picking one replaces the whole `#(…)`.
+      // Related items are suggested only when picking one: in `#(…)`, or when an
+      // item pill is selected to replace it. Inside `#(…)` the query is the
+      // select's: filters above the results, the first result highlighted, and
+      // picking one replaces the whole `#(…)` with the item, `id:a1` (or
+      // `(id:a1)` as a relationship's value). Picking inside `key:(…)`
+      // finishes the filter: `author:(#(ja|))` → `author:(id:a1) |`.
       const picking = cursor.picking
-      const target = picking ?? cursor.pick
+      const target = picking
       const inOwner =
         target &&
         documentContext(source, current.current.fields).scopes.some(
@@ -375,16 +366,23 @@ export function CodeMirrorEditor(props: {
               .slice(picking.from + 2, source[picking.to - 1] === ')' ? picking.to - 1 : picking.to)
               .trim(),
             suffix: closing ? ')' : '',
+            // On its own `id:a1`; as `id:`'s value `a1`; as a relationship's
+            // value `(id:a1)`.
+            write: (id: string) =>
+              picking.field.kind !== 'id'
+                ? `(id:${formatValue(id)})`
+                : /[:,]$/.test(source.slice(0, picking.from))
+                  ? formatValue(id)
+                  : `id:${formatValue(id)}`,
           }
-        : cursor.pick
+        : cursor.reference
           ? {
-              ...cursor.pick,
-              to: cursor.pick.to + (closing?.length ?? 0),
-              suffix: closing ? ')' : '',
+              ...cursor.reference,
+              search: '',
+              suffix: '',
+              write: (id: string) => formatValue(id),
             }
-          : cursor.reference
-            ? { ...cursor.reference, search: '', suffix: '' }
-            : undefined
+          : undefined
       if (related) {
         let items = await current.current.search(related.field, related.search).catch(() => null)
         if (context.aborted) return null
@@ -398,10 +396,10 @@ export function CodeMirrorEditor(props: {
         options.push(
           ...items.map(item => ({
             label: item.label,
-            detail: `#${item.id}`,
+            detail: item.id,
             from: related.from,
             to: related.to,
-            text: `#${item.id}${related.suffix}`,
+            text: related.write(item.id) + related.suffix,
             finish: true,
             item,
             field: related.field,
@@ -420,8 +418,7 @@ export function CodeMirrorEditor(props: {
         elementAt(source, cursor.cursor)?.from ?? context.pos,
         ...options.map(option => option.from)
       )
-      if (picker && !cursor.term && !cursor.pick && !cursor.owner)
-        return pickerResult(anchor, completions)
+      if (picker && !cursor.term && !cursor.owner) return pickerResult(anchor, completions)
       if (!completions.length) return null
       return { from: anchor, filter: false, options: completions }
     }
@@ -433,7 +430,7 @@ export function CodeMirrorEditor(props: {
       const items: Completion[] = picker.items.map(item => {
         const completion: Completion = {
           label: item.label,
-          detail: `#${item.id}`,
+          detail: item.id,
           section: syntax.length ? { name: 'Results', rank: 1 } : undefined,
           apply(view: EditorView) {
             view.dispatch({
@@ -497,7 +494,7 @@ export function CodeMirrorEditor(props: {
       const firstItem = options.findIndex(option => itemOptions.has(option))
       if (again >= 0) desired = again
       else if (onItem >= 0) desired = onItem
-      else if (cursor.pick || (cursor.required && cursor.field?.relationship))
+      else if (cursor.required && cursor.field?.relationship)
         desired = firstItem >= 0 ? firstItem : 0
       else if (cursor.required) desired = 0
       else if (
@@ -559,10 +556,19 @@ export function CodeMirrorEditor(props: {
       }
     }
 
+    // A pill turns back into its text while a selection overlaps it.
+    const selected = (view: EditorView) =>
+      queryReferences(view.state.doc.toString(), current.current.fields)
+        .filter(ref =>
+          view.state.selection.ranges.some(range => range.from < ref.to && range.to > ref.from)
+        )
+        .map(ref => ref.from)
+        .join()
     const decorations = ViewPlugin.fromClass(
       class {
         decorations: DecorationSet
         atoms: DecorationSet
+        selected = ''
         constructor(view: EditorView) {
           const result = this.build(view)
           this.decorations = result.decorations
@@ -571,7 +577,8 @@ export function CodeMirrorEditor(props: {
         update(update: ViewUpdate) {
           if (
             update.docChanged ||
-            update.transactions.some(tr => tr.effects.some(effect => effect.is(refresh)))
+            update.transactions.some(tr => tr.effects.some(effect => effect.is(refresh))) ||
+            (update.selectionSet && selected(update.view) !== this.selected)
           ) {
             const result = this.build(update.view)
             this.decorations = result.decorations
@@ -586,8 +593,12 @@ export function CodeMirrorEditor(props: {
           // References become chips once their item has been looked up: its
           // label, or "Unknown author" when it is missing or inaccessible.
           const labels = current.current.labels
-          const references = queryReferences(source, fields).filter(ref =>
-            labels.has(`${ref.listKey}:${ref.id}`)
+          this.selected = selected(view)
+          const ranges = view.state.selection.ranges
+          const references = queryReferences(source, fields).filter(
+            ref =>
+              labels.has(`${ref.listKey}:${ref.id}`) &&
+              !ranges.some(range => range.from < ref.to && range.to > ref.from)
           )
           const widgets = references.map(ref =>
             Decoration.replace({

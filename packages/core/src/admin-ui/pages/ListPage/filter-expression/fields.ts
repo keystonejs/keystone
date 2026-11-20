@@ -67,11 +67,13 @@ function searchField(list: ListMeta, lists: Record<string, ListMeta>): Expressio
   }
 }
 
-// `#id` on its own: an item of this list.
+// `id:a1`: an item of this list, shown as a pill. `#(…)` picks one and writes
+// it; several are a list, `id:a1,a2` (in). Ids are quoted when they need it.
 function idField(list: ListMeta): ExpressionField {
   const intIds = (list.fields.id.fieldMeta as { type?: string } | null)?.type === 'Int'
+  const id = (value: string) => (intIds ? Number(value) : value)
   return {
-    path: '#',
+    path: 'id',
     label: list.singular,
     kind: 'id',
     relationship: {
@@ -81,8 +83,11 @@ function idField(list: ListMeta): ExpressionField {
       // A related list's search fields may be the relationship's own.
       searchFields: list.initialSearchFields,
     },
-    operators: [op('', 'value', 'is', 'is')],
-    resolve: (_, id: string) => ({ id: { equals: intIds ? Number(id) : id } }),
+    operators: [op('', 'value', 'is', 'is'), op('', 'list', 'is one of', 'in')],
+    resolve: (type, value: string | string[]) =>
+      type === 'in'
+        ? { id: { in: (value as string[]).map(id) } }
+        : { id: { equals: id(value as string) } },
   }
 }
 

@@ -95,13 +95,6 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
         return term(node, available)
       case 'Picker':
         return fail('Pick an item from the list, or remove the #( ).', node)
-      case 'ItemRef': {
-        const id = text(source, node).slice(1)
-        const field = available.find(field => field.kind === 'id')
-        if (!field) return fail('Items cannot be referenced here.', node)
-        if (!id) return fail('Pick an item after #.', node)
-        return field.resolve('is', id)
-      }
     }
     return fail('Finish this filter.', node)
   }
@@ -109,9 +102,7 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
   function term(node: SyntaxNode, available: ExpressionField[]): Where {
     const key = node.getChild('Key')!
     const path = text(source, key)
-    const field = available.find(
-      field => field.path === path && field.kind !== 'search' && field.kind !== 'id'
-    )
+    const field = available.find(field => field.path === path && field.kind !== 'search')
     if (!field)
       return fail(
         `There is no ${path} filter. To search for text containing a colon, put it in quotes.`,
@@ -137,10 +128,12 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
 
     const parsed = entries.map(entry => parseEntry(field, entry))
     if (field.kind === 'relationship' || field.kind === 'many') return related(field, parsed)
-    // A comma means "or, on this field". Plain values use the field's list
-    // operator when it has one (`in: [...]`); anything else is an OR.
-    const plain = parsed.every(entry => !entry.sigil && !entry.range && !entry.isNull)
-    const listOperator = parsed.length > 1 && plain ? findOperator(field, '', 'list') : undefined
+    // A comma means "or, on this field". Values with the same prefix (or none)
+    // use the field's list operator for it when it has one (`in: [...]`, as
+    // `status:draft,published`); anything else is an OR.
+    const sigil = parsed[0].sigil
+    const same = parsed.every(entry => entry.sigil === sigil && !entry.range && !entry.isNull)
+    const listOperator = parsed.length > 1 && same ? findOperator(field, sigil, 'list') : undefined
     if (listOperator) {
       const values = parsed.map(entry => parseValue(field, entry.raw[0]))
       return attempt(() => field.resolve(listOperator.type, values), value)
@@ -212,10 +205,10 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
     )
   }
 
-  // `#id` values pick items; any other value searches the related list with
-  // the relationship's own search fields. Several values match any of them.
+  // A relationship's values search the related list with the relationship's
+  // own search fields (items are picked with `key:(id:a1)`). Several values
+  // match any of them.
   function related(field: ExpressionField, entries: Entry[]): Where {
-    const ids: string[] = []
     const parts: Where[] = []
     for (const entry of entries) {
       if (entry.sigilNode)
@@ -234,19 +227,12 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
         parts.push(field.resolveNull!())
         continue
       }
-      if (item.node.firstChild?.name === 'RefValue') {
-        if (!item.text.slice(1)) fail('Pick an item after #.', item.node)
-        ids.push(item.text.slice(1))
-        continue
-      }
       if (!item.text.trim()) fail(`Enter a value for ${field.label}.`, item.node)
       const search = field.fields?.find(field => field.kind === 'search')
       if (!search || !field.resolveNested)
-        fail(`Pick ${field.label.toLowerCase()} items with # here.`, item.node)
+        fail(`Pick ${field.label.toLowerCase()} items with ${field.path}:(id:…) here.`, item.node)
       parts.push(field.resolveNested!(search!.resolve('search', item.text)))
     }
-    if (ids.length)
-      parts.unshift(field.resolve(ids.length > 1 ? 'in' : 'is', ids.length > 1 ? ids : ids[0]))
     return parts.length === 1 ? parts[0] : { OR: parts }
   }
 

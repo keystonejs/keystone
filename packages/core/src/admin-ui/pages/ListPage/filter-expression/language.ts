@@ -46,10 +46,15 @@ function rank(field: ExpressionField, prefix: string) {
   return 0
 }
 
+// An item of the list is `id:a1`, labelled ID (the id field's own label is the
+// list's singular, for its pills: "Unknown author").
+const asShown = (field: ExpressionField) =>
+  field.kind === 'id' ? { ...field, label: 'ID' } : field
+
 export function fieldSuggestions(context: CursorContext): Suggestion[] {
   const fields = context.fields
-    .filter(field => field.kind !== 'search' && field.kind !== 'id')
-    .map(field => ({ field, rank: rank(field, context.prefix) }))
+    .filter(field => field.kind !== 'search')
+    .map(field => ({ field, rank: rank(asShown(field), context.prefix) }))
     .filter(entry => entry.rank > 0)
     .sort((a, b) => b.rank - a.rank)
     .slice(0, 12)
@@ -58,8 +63,9 @@ export function fieldSuggestions(context: CursorContext): Suggestion[] {
     // left empty, it matches any related item.
     const related = !!field.fields && !!field.resolveNested
     const text = related ? `${field.path}:()` : `${field.path}:`
+    const label = asShown(field).label
     return {
-      label: field.label,
+      label,
       detail: text,
       from: context.from,
       to: context.to,
@@ -70,7 +76,7 @@ export function fieldSuggestions(context: CursorContext): Suggestion[] {
       negative:
         context.negated || context.kind === 'key'
           ? undefined
-          : { label: `Not ${field.label.toLowerCase()}`, text: `-${text}` },
+          : { label: `Not ${label === 'ID' ? label : label.toLowerCase()}`, text: `-${text}` },
     }
   })
 }
@@ -80,14 +86,13 @@ export function prefixMatchesField(context: CursorContext) {
   return (
     !!context.prefix &&
     context.fields.some(
-      field => field.kind !== 'search' && field.kind !== 'id' && rank(field, context.prefix) === 2
+      field => field.kind !== 'search' && rank(asShown(field), context.prefix) === 2
     )
   )
 }
 
 export function suggestionsForContext(context: CursorContext): Suggestion[] {
-  // Items for `#…` come from the editor's search of the related list.
-  if (context.kind === 'string' || context.pick) return []
+  if (context.kind === 'string') return []
   if (context.kind === 'element' || context.kind === 'key') {
     const options = fieldSuggestions(context)
     // Inside `key:(…)`: everything as at the top level, plus picking one item.
@@ -130,7 +135,7 @@ export function suggestionsForContext(context: CursorContext): Suggestion[] {
 }
 
 // `#(…)` picks a specific item: inside, a query of the related list (as in the
-// relationship select) whose results replace the whole `#(…)` with `#id`.
+// relationship select) whose results replace the whole `#(…)` with `id:a1`.
 function pickOption(at: number): Suggestion {
   return {
     label: 'Pick a specific item…',

@@ -39,11 +39,23 @@ it('classifies the caret position', () => {
 
 it('suggests fields, then values and value prefixes', () => {
   expect(labels('sta|')).toEqual(['Status'])
-  expect(labels('|')).toEqual(['Label', 'Status', 'Count', 'Done', 'Finish by', 'Author', 'Tags'])
+  expect(labels('|')).toEqual([
+    'Label',
+    'Status',
+    'Count',
+    'Done',
+    'Finish by',
+    'Author',
+    'Tags',
+    'ID',
+  ])
+  // An item of the list is id:, offered by its name rather than the list's.
+  expect(labels('id|')).toEqual(['ID'])
+  expect(labels('id:|')[0]).toBe('Pick a specific item…')
   expect(labels('status:draft |')).toContain('Match either')
   // After a value: another for the same field ("or"), and for to-many, "and".
   expect(labels('status:draft |').slice(0, 1)).toEqual(['Or another value'])
-  expect(labels('tags:#t1 |').slice(0, 2)).toEqual(['Or another value', 'And another value'])
+  expect(labels('tags:sale |').slice(0, 2)).toEqual(['Or another value', 'And another value'])
   expect(labels('status:draft jack|')).not.toContain('Or another value')
   // Each entry of a list has its own prefix.
   expect(labels('label:starts_with("Review"),|')).toEqual([
@@ -82,7 +94,7 @@ it('suggests fields, then values and value prefixes', () => {
     'No tags matching…',
   ])
   // Inside a relationship filter: the top-level suggestions, plus picking an item.
-  expect(labels('author:(|)')).toEqual(['Pick a specific item…', 'Name', 'Verified'])
+  expect(labels('author:(|)')).toEqual(['Pick a specific item…', 'Name', 'Verified', 'ID'])
   expect(labels('author:(ver|)')).toEqual(['Verified'])
   expect(labels('label:"jack|')).toEqual([])
 })
@@ -115,7 +127,7 @@ it('completes a term in steps', () => {
   expect(choose('-tags:|', 'Any tags matching…')).toBe('tags:(|)')
   expect(choose('status:draft |', 'Match either')).toBe('status:draft OR |')
   expect(choose('status:draft |', 'Or another value')).toBe('status:draft,|')
-  expect(choose('tags:#t1 |', 'And another value')).toBe('tags:#t1 tags:|')
+  expect(choose('tags:sale |', 'And another value')).toBe('tags:sale tags:|')
   expect(choose('label:"Review",|', 'starts with')).toBe('label:"Review",starts_with("|")')
   // A function wraps the value, and changing operator keeps the value.
   expect(choose('label:|="jacket"', 'starts with')).toBe('label:starts_with("|jacket")')

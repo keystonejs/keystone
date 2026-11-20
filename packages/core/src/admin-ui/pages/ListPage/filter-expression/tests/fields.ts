@@ -33,12 +33,12 @@ export const authorFields: ExpressionField[] = [
   },
   search('authorSearch'),
   {
-    path: '#',
+    path: 'id',
     label: 'Author',
     kind: 'id',
     relationship: { listKey: 'Author', path: 'authors' },
-    operators: [op('', 'value', 'is', 'is')],
-    resolve: (_, id) => ({ id: { equals: id } }),
+    operators: [op('', 'value', 'is', 'is'), op('', 'list', 'is one of', 'in')],
+    resolve: (type, id) => (type === 'in' ? { id: { in: id } } : { id: { equals: id } }),
   },
 ]
 
@@ -138,6 +138,14 @@ export const fields: ExpressionField[] = [
         resolve: (type, value) => ({ name: { [type]: value } }),
       },
       search('tagSearch'),
+      {
+        path: 'id',
+        label: 'Tag',
+        kind: 'id',
+        relationship: { listKey: 'Tag', path: 'tags' },
+        operators: [op('', 'value', 'is', 'is'), op('', 'list', 'is one of', 'in')],
+        resolve: (type, id) => (type === 'in' ? { id: { in: id } } : { id: { equals: id } }),
+      },
     ],
     relationship: { listKey: 'Tag', path: 'tags' },
     operators: relationshipOperators,
@@ -148,11 +156,11 @@ export const fields: ExpressionField[] = [
   },
   search('search'),
   {
-    path: '#',
+    path: 'id',
     label: 'Post',
     kind: 'id',
     relationship: { listKey: 'Post', path: 'posts' },
-    operators: [op('', 'value', 'is', 'is')],
-    resolve: (_, id) => ({ id: { equals: id } }),
+    operators: [op('', 'value', 'is', 'is'), op('', 'list', 'is one of', 'in')],
+    resolve: (type, id) => (type === 'in' ? { id: { in: id } } : { id: { equals: id } }),
   },
 ]

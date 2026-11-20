@@ -34,6 +34,7 @@ export type DateContext = Range & {
   values: string[]
   cursor: number
 }
+// An item: a value of `id:`, shown as a pill.
 export type Reference = Range & { field: ExpressionField; id: string; listKey: string }
 
 export type CursorContext = Range & {
@@ -63,9 +64,6 @@ export type CursorContext = Range & {
   owner?: ExpressionField
   // The `#(…)` picker the caret is in: its query picks an item of this field.
   picking?: Range & { field: ExpressionField }
-  // The caret is in a `#…` item reference: suggest items of this field's list,
-  // searching for the text after `#`.
-  pick?: Range & { field: ExpressionField; search: string }
 }
 
 // Whether the caret is in the text of the string starting at `from`, between
@@ -107,7 +105,7 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
     if (node.name === 'Term') {
       const key = node.getChild('Key')!
       const field = available.find(
-        field => field.path === text(source, key) && field.kind !== 'search' && field.kind !== 'id'
+        field => field.path === text(source, key) && field.kind !== 'search'
       )
       const value = node.getChild('TermValue')
       const entries: EntryInfo[] = (value?.getChild('ValueList')?.getChildren('Entry') ?? []).map(
@@ -141,22 +139,35 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
         nested,
       }
       document.terms.push(term)
-      if (field?.relationship && !nested)
-        for (const item of term.items) {
-          if (item.firstChild?.name !== 'RefValue') continue
-          const id = text(source, item).slice(1)
-          if (id)
-            document.references.push({
-              from: item.from,
-              to: item.to,
-              field,
-              id,
-              listKey: field.relationship.listKey,
-            })
-        }
+      // Each value of `id:` is an item, shown as a pill: `id:a1,"a 2"`.
+      if (field?.kind === 'id' && field.relationship)
+        entries.forEach(entry => {
+          const item = entry.items[0]
+          const token = item?.firstChild
+          if (
+            entry.sigil ||
+            entry.range ||
+            entry.items.length !== 1 ||
+            !token ||
+            (token.name !== 'ValueString' && token.name !== 'Bare') ||
+            (token.name === 'ValueString' && !stringParts(source, token.from)?.closed)
+          )
+            return
+          const id = itemText(source, item)
+          if (!id || (token.name === 'Bare' && id === 'null')) return
+          document.references.push({
+            from: entry.from,
+            to: entry.to,
+            field,
+            id,
+            listKey: field.relationship!.listKey,
+          })
+        })
       for (const item of term.items) {
         const picker = item.getChild('Picker')
-        if (picker && field?.fields) visitPicker(picker, field, field.fields)
+        // `id:#(…)` picks an item of the list itself, with its own filters.
+        if (picker && field)
+          visitPicker(picker, field, field.kind === 'id' ? available : (field.fields ?? []))
       }
       if (nested) {
         const open = nested.getChild('NestedOpen')!
@@ -175,19 +186,6 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
     if (node.name === 'Picker') {
       const field = available.find(field => field.kind === 'id')
       if (field) visitPicker(node, field, available)
-      return
-    }
-    if (node.name === 'ItemRef') {
-      const field = available.find(field => field.kind === 'id')
-      const id = text(source, node).slice(1)
-      if (field?.relationship && id)
-        document.references.push({
-          from: node.from,
-          to: node.to,
-          field,
-          id,
-          listKey: field.relationship.listKey,
-        })
       return
     }
     for (const child of children(node)) visit(child, available)
@@ -303,14 +301,6 @@ export function resolveCursor(
         if (inString(source, item.from, cursor)) result.kind = 'string'
       }
     }
-    // An empty value slot: after the colon or prefix, or after a comma or `..`.
-    if (result.item?.firstChild?.name === 'RefValue' && term.field?.relationship)
-      result.pick = {
-        field: term.field,
-        from: result.item.from,
-        to: result.item.to,
-        search: source.slice(result.item.from + 1, cursor),
-      }
     // An empty value slot: after the colon, a prefix, a comma or `..`.
     result.required =
       !term.nested &&
@@ -339,14 +329,6 @@ export function resolveCursor(
       result.to = token.to
       return result
     }
-  }
-  if (token?.name === 'ItemRef') {
-    result.from = token.from
-    result.to = token.to
-    result.prefix = source.slice(token.from, cursor)
-    const field = available.find(field => field.kind === 'id')
-    if (field)
-      result.pick = { field, from: token.from, to: token.to, search: result.prefix.slice(1) }
   }
   if (token?.name === 'Word') {
     result.from = token.from

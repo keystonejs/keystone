@@ -100,7 +100,7 @@ it('filters related items with nested queries, and every with double negation', 
   expect(compile('-tags:(-(name:x))')).toEqual({
     NOT: { tags: { some: { NOT: { name: { contains: 'x' } } } } },
   })
-  expect(compile('author:#a1,#a2 tags:#t1')).toEqual({
+  expect(compile('author:(id:a1,a2) tags:(id:t1)')).toEqual({
     AND: [{ author: { id: { in: ['a1', 'a2'] } } }, { tags: { some: { id: { equals: 't1' } } } }],
   })
   expect(error('status:(x:1)')).toMatchObject({ message: 'Status has no related items to filter.' })
@@ -185,22 +185,24 @@ it('searches the related list for plain relationship values', () => {
   expect(compile('author:jane')).toEqual({ author: { authorSearch: 'jane' } })
   expect(compile('author:"jane austen"')).toEqual({ author: { authorSearch: 'jane austen' } })
   expect(compile('tags:sale')).toEqual({ tags: { some: { tagSearch: 'sale' } } })
-  // Items and searches mix freely; any of them matches.
-  expect(compile('author:#a1,#a2,jane')).toEqual({
-    OR: [{ author: { id: { in: ['a1', 'a2'] } } }, { author: { authorSearch: 'jane' } }],
-  })
-  expect(compile('author:"#a1"')).toEqual({ author: { authorSearch: '#a1' } })
-  expect(error('author:#')).toMatchObject({ message: 'Pick an item after #.' })
-  expect(error('author:>#a1')).toMatchObject({ message: "Author can't be compared with >." })
+  expect(compile('author:#a1')).toEqual({ author: { authorSearch: '#a1' } })
+  expect(error('author:>jane')).toMatchObject({ message: "Author can't be compared with >." })
 })
 
-it('matches an item of the list itself with #id on its own', () => {
-  expect(compile('#p1')).toEqual({ id: { equals: 'p1' } })
-  expect(compile('-#p1 jacket')).toEqual({
+it('matches items by id:, with a list for several, like select values', () => {
+  expect(compile('id:p1')).toEqual({ id: { equals: 'p1' } })
+  expect(compile('id:p1,p2')).toEqual({ id: { in: ['p1', 'p2'] } })
+  expect(compile('-id:p1 jacket')).toEqual({
     AND: [{ search: 'jacket' }, { NOT: { id: { equals: 'p1' } } }],
   })
-  expect(compile('label:#urgent')).toEqual({ label: { contains: '#urgent' } })
-  expect(error('#')).toMatchObject({ message: 'Pick an item after #.' })
+  expect(compile('author:(id:a1) OR author:jane')).toEqual({
+    OR: [{ author: { id: { equals: 'a1' } } }, { author: { authorSearch: 'jane' } }],
+  })
+  // `#` is only the picker's: `#p1` is a search word.
+  expect(compile('#p1')).toEqual({ search: '#p1' })
+  // Quoted when an id needs it, like any value.
+  expect(compile('id:"p 1"')).toEqual({ id: { equals: 'p 1' } })
+  expect(error('id:>p1')).toMatchObject({ message: "Post can't be compared with >." })
 })
 
 it('takes quoted empty text literally', () => {
@@ -232,8 +234,8 @@ it('reads a comma as "or, on this field", with a prefix or range per value', () 
   expect(compile('count:>10,null')).toEqual({
     OR: [{ count: { gt: 10 } }, { count: { equals: null } }],
   })
-  expect(compile('author:#a1,null')).toEqual({
-    OR: [{ author: { id: { equals: 'a1' } } }, { author: null }],
+  expect(compile('author:jane,null')).toEqual({
+    OR: [{ author: { authorSearch: 'jane' } }, { author: null }],
   })
   expect(error('count:>')).toMatchObject({ message: 'Enter a value after >.' })
   expect(error('count:>1..5')).toMatchObject({ message: "Count can't take a range with >." })

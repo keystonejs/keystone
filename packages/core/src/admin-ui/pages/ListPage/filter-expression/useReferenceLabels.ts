@@ -3,7 +3,7 @@ import { queryReferences } from './query.ts'
 import type { ExpressionField } from './types.ts'
 import type { RelatedItem } from './CodeMirrorEditor.tsx'
 
-// Labels for `#id` references in a query, keyed `listKey:id`. Picked items are
+// Labels for `id:` items in a query, keyed `listKey:id`. Picked items are
 // remembered immediately; typed or pasted ones are looked up shortly after they
 // stop changing, and recorded as null when missing or inaccessible.
 export function useReferenceLabels(
@@ -39,7 +39,7 @@ export function useReferenceLabels(
             })
           )
           .catch(() => {
-            // Unreachable: allow another attempt later, keeping the raw #id meanwhile.
+            // Unreachable: allow another attempt later, keeping the raw id meanwhile.
             for (const id of ids) attempted.current.delete(`${listKey}:${id}`)
           })
     }, 300)
