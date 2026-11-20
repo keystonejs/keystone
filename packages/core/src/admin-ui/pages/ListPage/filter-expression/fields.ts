@@ -42,8 +42,8 @@ const comparisons: Record<string, FieldOperator> = {
 const textOperators: Record<string, FieldOperator> = {
   contains_i: op('', 'value', 'contains', 'contains_i'),
   is_i: op('=', 'value', 'is exactly', 'is_i'),
-  starts_with_i: op('^', 'value', 'starts with', 'starts_with_i'),
-  ends_with_i: op('$', 'value', 'ends with', 'ends_with_i'),
+  starts_with_i: op('starts_with(', 'value', 'starts with', 'starts_with_i'),
+  ends_with_i: op('ends_with(', 'value', 'ends with', 'ends_with_i'),
 }
 const dateOperators = [
   op('', 'value', 'on', 'on'),

@@ -67,6 +67,13 @@ export function queryHighlights(source: string, fields: ExpressionField[]): High
       }
       case 'Sigil':
         return push(node, 'operator')
+      // A function's name and parentheses are its operator: `starts_with(…)`.
+      case 'Call':
+        for (const child of children(node)) {
+          if (child.name === 'CallOpen' || child.name === 'CloseParen') push(child, 'operator')
+          else visit(child, available)
+        }
+        return
       case 'Bare':
       case 'ValueString':
         return push(node, 'value')

@@ -20,7 +20,10 @@ export type TermInfo = Range & {
 }
 export type EntryInfo = Range & {
   node: SyntaxNode
+  // The value's prefix: `>=`, or a function's `name(`.
   sigil: SyntaxNode | null
+  // A function's closing `)`.
+  close: SyntaxNode | null
   range: SyntaxNode | null
   items: SyntaxNode[]
 }
@@ -110,13 +113,16 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
       const entries: EntryInfo[] = (value?.getChild('ValueList')?.getChildren('Entry') ?? []).map(
         entry => {
           const range = entry.getChild('Range')
+          // A function (`starts_with(…)`) is a prefix closed by `)`.
+          const call = entry.getChild('Call')
           return {
             node: entry,
             from: entry.from,
             to: entry.to,
-            sigil: entry.getChild('Sigil'),
+            sigil: call?.getChild('CallOpen') ?? entry.getChild('Sigil'),
+            close: call?.getChild('CloseParen') ?? null,
             range,
-            items: (range ?? entry).getChildren('Item'),
+            items: (range ?? call ?? entry).getChildren('Item'),
           }
         }
       )

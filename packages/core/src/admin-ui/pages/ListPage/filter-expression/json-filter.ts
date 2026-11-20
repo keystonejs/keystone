@@ -2,7 +2,7 @@ import type { SyntaxNode } from '@lezer/common'
 import { compileQuery } from './compiler.ts'
 import { formatValue } from './language.ts'
 import { children, syntaxTree } from './syntax.ts'
-import type { ExpressionField } from './types.ts'
+import { withOperator, type ExpressionField } from './types.ts'
 
 export type InputTypeRef = { kind: string; name: string | null; ofType?: InputTypeRef | null }
 export type InputType = {
@@ -175,10 +175,12 @@ export function filterToExpression(
       if (operator.operand === 'value')
         for (const candidate of scalars) {
           const text = asText(candidate)
-          if (text !== undefined) candidates.push(`${field.path}:${operator.sigil}${text}`)
+          if (text !== undefined)
+            candidates.push(`${field.path}:${withOperator(operator.sigil, text)}`)
           if (Array.isArray(candidate) && candidate.length === 1) {
             const text = asText(candidate[0])
-            if (text !== undefined) candidates.push(`${field.path}:${operator.sigil}${text}`)
+            if (text !== undefined)
+              candidates.push(`${field.path}:${withOperator(operator.sigil, text)}`)
           }
         }
       if (operator.operand === 'list')
@@ -186,7 +188,9 @@ export function filterToExpression(
           if (!Array.isArray(candidate) || candidate.length < 2) continue
           const texts = candidate.map(asText)
           if (texts.every(text => text !== undefined))
-            candidates.push(`${field.path}:${operator.sigil}${texts.join(',')}`)
+            candidates.push(
+              `${field.path}:${texts.map(text => withOperator(operator.sigil, text)).join(',')}`
+            )
         }
     }
     return candidates.find(candidate => matches(candidate, available, expected))

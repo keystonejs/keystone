@@ -10,7 +10,7 @@
 @top Query { OrExpression }
 
 @external tokens words from "./tokens.ts" {
-  Key, Word, String, Bare, ValueString, RefValue, ItemRef, PickOpen, ValuePickOpen, Sigil, ValueComma, RangeDots, NestedOpen, Or, Minus
+  Key, Word, String, Bare, ValueString, RefValue, ItemRef, PickOpen, ValuePickOpen, Sigil, CallOpen, ValueComma, RangeDots, NestedOpen, Or, Minus
 }
 
 @precedence { negation }
@@ -26,9 +26,11 @@ Search { Word | String }
 Term { Key Colon TermValue? }
 TermValue { ValueList | NestedQuery }
 // A comma means "or, on this field": each entry has its own prefix and is one
-// value or a range, e.g. `label:^Review,^Other` or `count:<3,10..20`.
+// value or a range, e.g. `label:starts_with("Re"),"x"` or `count:<3,10..20`.
 ValueList { Entry (ValueComma Entry?)* }
-Entry { Sigil (Item | Range)? | Item | Range }
+Entry { Sigil (Item | Range)? | Call | Item | Range }
+// An operator written as a function of the value: `label:starts_with("Re")`.
+Call { CallOpen Item? CloseParen }
 Range { Item RangeDots Item? }
 // `#id` picks an item; any other value of a relationship searches the related list.
 Item { Bare | ValueString | RefValue | ValuePicker }

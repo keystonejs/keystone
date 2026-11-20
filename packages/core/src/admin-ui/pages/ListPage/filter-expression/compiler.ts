@@ -159,12 +159,20 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
     isNull: boolean
   }
   function parseEntry(field: ExpressionField, node: SyntaxNode): Entry {
-    const sigilNode = node.getChild('Sigil')
+    const call = node.getChild('Call')
+    const sigilNode = call?.getChild('CallOpen') ?? node.getChild('Sigil')
     const sigil = sigilNode ? text(source, sigilNode) : ''
     const range = node.getChild('Range')
-    const items = range ? range.getChildren('Item') : node.getChildren('Item')
+    const items = (range ?? call ?? node).getChildren('Item')
     if (!items.length)
-      fail(sigil ? `Enter a value after ${sigil}.` : `Enter a value for ${field.label}.`, node)
+      fail(
+        call
+          ? `Enter a value inside ${sigil})`
+          : sigil
+            ? `Enter a value after ${sigil}.`
+            : `Enter a value for ${field.label}.`,
+        node
+      )
     if (range && items.length < 2) fail('Add the end of the range after ..', range)
     const raw = items.map(item => {
       const token = item.firstChild!
@@ -211,7 +219,10 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
     const parts: Where[] = []
     for (const entry of entries) {
       if (entry.sigilNode)
-        return fail(`${field.label} can't be compared with ${entry.sigil}.`, entry.sigilNode)
+        return fail(
+          `${field.label} can't be compared with ${operatorName(entry.sigil)}.`,
+          entry.sigilNode
+        )
       if (entry.range) return fail(`${field.label} can't take a range.`, entry.node)
       const item = entry.raw[0]
       if (entry.isNull) {
@@ -287,10 +298,13 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
   return visit(root, fields)
 }
 
+// How an operator is named in messages: `>=`, or a function as `starts_with()`.
+const operatorName = (sigil: string) => (sigil.endsWith('(') ? `${sigil})` : sigil)
+
 function unsupported(field: ExpressionField, sigil: string, operand: Operand) {
   const shape =
     operand === 'range' ? 'a range' : operand === 'list' ? 'several values' : 'one value'
   if (sigil && !field.operators.some(op => op.sigil === sigil))
-    return `${field.label} can't be compared with ${sigil}.`
-  return `${field.label} can't take ${shape}${sigil ? ` with ${sigil}` : ''}.`
+    return `${field.label} can't be compared with ${operatorName(sigil)}.`
+  return `${field.label} can't take ${shape}${sigil ? ` with ${operatorName(sigil)}` : ''}.`
 }

@@ -57,22 +57,14 @@ export function fieldSuggestions(context: CursorContext): Suggestion[] {
     // Relationships go straight to a filter of the related items, caret inside:
     // left empty, it matches any related item.
     const related = !!field.fields && !!field.resolveNested
-    // Text values are quoted, so a text filter starts with its quotes, caret
-    // inside; its operators are offered before them (`label:|""`).
-    const quoted = field.kind === 'text'
-    const text = related ? `${field.path}:()` : quoted ? `${field.path}:""` : `${field.path}:`
+    const text = related ? `${field.path}:()` : `${field.path}:`
     return {
       label: field.label,
       detail: text,
       from: context.from,
       to: context.to,
       text: context.kind === 'key' ? field.path : text,
-      caret:
-        context.kind === 'key'
-          ? field.path.length + 1
-          : related || quoted
-            ? text.length - 1
-            : undefined,
+      caret: context.kind === 'key' ? field.path.length + 1 : related ? text.length - 1 : undefined,
       next: true,
       field,
       negative:
@@ -177,6 +169,28 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
           option => option.value.toLowerCase() === current || option.label.toLowerCase() === current
         )))
   const query = complete ? '' : context.prefix.replace(/^"/, '').toLowerCase()
+  // A word typed before a text value's quotes (`label:sta|""`) is a function
+  // being named, until it can't be one (see editing.ts).
+  const naming =
+    field.kind === 'text' &&
+    !entry?.sigil &&
+    context.item?.firstChild?.name === 'Bare' &&
+    context.cursor === context.item.to
+  if (naming) {
+    const word = context.source.slice(context.item!.from, context.cursor).toLowerCase()
+    const string = stringParts(context.source, context.cursor)
+    const inner = string ? context.source.slice(context.cursor, string.to) : '""'
+    return field.operators
+      .filter(operator => operator.sigil.endsWith('(') && operator.sigil.startsWith(word))
+      .map(operator => ({
+        label: operator.label,
+        detail: `${operator.sigil})`,
+        from: context.item!.from,
+        to: string?.to ?? context.cursor,
+        text: `${operator.sigil}${inner})`,
+        caret: operator.sigil.length + (/^#*"/.exec(inner)?.[0].length ?? 0),
+      }))
+  }
   const value = (label: string, text: string, detail = '') => {
     if (query && !label.toLowerCase().includes(query) && !text.toLowerCase().includes(query)) return
     options.push({
@@ -210,21 +224,35 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
   }
   // Fields without values to list (text, numbers) start with their default
   // operator, which has no prefix: choosing it, or Escape, leaves the caret to
-  // type the value. On an existing prefix, it removes the prefix. Before a
-  // value without a prefix (`label:|"jacket"`), the prefixes can be added.
+  // type the value (for text, inside the quotes it starts). On an existing
+  // prefix, it removes the prefix. Before a value without a prefix
+  // (`label:|"jacket"`), the prefixes can be added.
   const fallback = field.operators.find(op => !op.sigil && op.operand === 'value')
   const enumerable = ['boolean', 'select', 'date'].includes(field.kind) || !!field.relationship
+  // The entry rewritten with an operator: in an empty slot, before a value or
+  // in place of the prefix being edited. A function's `)` comes and goes with
+  // it, and a function on text starts with quotes. Before quoted text, the
+  // caret moves on into it.
+  const withOperator = (sigil: string) => {
+    const call = sigil.endsWith('(')
+    let inner = entry
+      ? context.source.slice(entry.sigil?.to ?? entry.from, entry.close?.from ?? entry.to)
+      : ''
+    // Text is quoted: choosing an operator for it starts the quotes.
+    if (!inner && field.kind === 'text') inner = '""'
+    const opening = /^#*"/.exec(inner)?.[0] ?? ''
+    return {
+      from: entry?.from ?? context.cursor,
+      to: entry?.to ?? context.cursor,
+      text: sigil + inner + (call ? ')' : ''),
+      caret: sigil.length + opening.length,
+      next: !opening,
+    }
+  }
   if (fallback && !enumerable && (atStart || beforeValue || editingSigil))
     options.push(
-      editingSigil
-        ? {
-            label: fallback.label,
-            detail: '',
-            from: entry!.from,
-            to: entry!.sigil!.to,
-            text: '',
-            next: true,
-          }
+      editingSigil || field.kind === 'text'
+        ? { label: fallback.label, detail: '', ...withOperator('') }
         : {
             label: fallback.label,
             detail: 'esc',
@@ -241,15 +269,10 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
     for (const operator of field.operators) {
       if (!operator.sigil || seen.has(operator.sigil)) continue
       seen.add(operator.sigil)
-      // Before quoted text, the caret moves on into it.
-      const opening = beforeValue ? /^#*"/.exec(context.source.slice(entry!.from))?.[0] : undefined
       options.push({
         label: operator.label,
-        detail: operator.sigil,
-        from: entry?.from ?? context.cursor,
-        to: (entry?.sigil?.to ?? context.cursor) + (opening?.length ?? 0),
-        text: operator.sigil + (opening ?? ''),
-        ...(opening ? {} : { next: true }),
+        detail: operator.sigil.endsWith('(') ? `${operator.sigil})` : operator.sigil,
+        ...withOperator(operator.sigil),
       })
     }
   }

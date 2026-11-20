@@ -135,48 +135,69 @@ it('joins a typed comma onto the value before it', async () => {
   `)
 })
 
-it('starts a text value with its default operator, which just closes the menu', async () => {
-  const editor = await makeEditor('label:|', fields)
-  expect(editor.snapshot()).toMatchInlineSnapshot(`
-    label:|
-
-    [x] contains     esc
-    [ ] is exactly     =
-    [ ] starts with    ^
-    [ ] ends with      $
-  `)
+it('starts a text value in quotes with its default operator, contains', async () => {
+  const editor = await makeEditor('|', fields)
+  await editor.type('lab')
   await editor.press('Enter')
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     label:|
+
+    [x] contains
+    [ ] is exactly               =
+    [ ] starts with  starts_with()
+    [ ] ends with      ends_with()
+  `)
+  await editor.press('Enter')
+  // There are no completions while editing the text.
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    label:"|"
 
     (no completions)
   `)
   await editor.type('jacket')
-  expect(editor.snapshot().content).toBe('label:"jacket|"')
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    label:"jacket|"
+
+    (no completions)
+  `)
+  const exactly = await makeEditor('label:|', fields)
+  await exactly.choose('is exactly')
+  expect(exactly.snapshot().content).toBe('label:="|"')
+  const starts = await makeEditor('label:|', fields)
+  await starts.choose('starts with')
+  expect(starts.snapshot().content).toBe('label:starts_with("|")')
 })
 
-it('starts a text filter with its quotes, and offers its operators before them', async () => {
-  const editor = await makeEditor('|', fields)
-  await editor.type('lab')
-  await editor.press('Enter')
-  expect(editor.snapshot().content).toBe('label:"|"')
-  editor.view.dispatch({ selection: { anchor: 6 }, userEvent: 'select' })
-  await vi.waitFor(() =>
-    expect(currentCompletions(editor.view.state).map(option => option.label)).toContain(
-      'is exactly'
-    )
-  )
-  await editor.choose('is exactly')
-  expect(editor.snapshot().content).toBe('label:="|"')
+it('offers the operators before existing text', async () => {
+  const editor = await makeEditor('label:|"jacket"', fields)
+  await editor.choose('ends with')
+  expect(editor.snapshot().content).toBe('label:ends_with("|jacket")')
 })
 
-it('quotes a text value as its first character is typed, but not a prefix or other values', async () => {
+it('quotes typed text, but keeps a function name being typed', async () => {
   const text = await makeEditor('label:|', fields)
   await text.type('j')
   expect(text.snapshot().content).toBe('label:"j|"')
+  // `s` could start starts_with, so it waits; `a` can't, so both are text.
+  const word = await makeEditor('label:|', fields)
+  await word.type('s')
+  expect(word.snapshot()).toMatchInlineSnapshot(`
+    label:s|
+
+    [x] starts with  starts_with()
+  `)
+  await word.type('a')
+  expect(word.snapshot().content).toBe('label:"sa|"')
+  const call = await makeEditor('label:|', fields)
+  await call.type('starts_with(j')
+  expect(call.snapshot().content).toBe('label:starts_with("j|")')
+  const chosen = await makeEditor('label:|', fields)
+  await chosen.type('end')
+  await chosen.choose('ends with')
+  expect(chosen.snapshot().content).toBe('label:ends_with("|")')
   const prefixed = await makeEditor('label:|', fields)
-  await prefixed.type('^j')
-  expect(prefixed.snapshot().content).toBe('label:^"j|"')
+  await prefixed.type('=j')
+  expect(prefixed.snapshot().content).toBe('label:="j|"')
   const number = await makeEditor('count:|', fields)
   await number.type('3')
   expect(number.snapshot().content).toBe('count:3|')
@@ -243,7 +264,7 @@ it('picks a related item with a #( ) query, like the relationship select', async
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     author:#(|)
 
-    [ ] Name            name:""
+    [ ] Name              name:
     [ ] Verified      verified:
     [x] Jane Austen   #author-1
     [ ] Emily Brontë  #author-2
@@ -266,7 +287,7 @@ it('works inside a relationship filter as at the top level, plus picking an item
     author:(|)
 
     [ ] Pick a specific item…        #()
-    [ ] Name                     name:""
+    [ ] Name                       name:
     [ ] Verified               verified:
   `)
   // A field prefix highlights the field; other words are a search of authors.

@@ -1,5 +1,5 @@
 import type { ExpressionField } from './types.ts'
-import { documentContext, resolveCursor } from './cursor.ts'
+import { documentContext, resolveCursor, type CursorContext } from './cursor.ts'
 import { sigils } from './tokens.ts'
 import { hashesFor, quote, stringParts } from './strings.ts'
 
@@ -17,19 +17,8 @@ export function smartInput(
 ): Edit | undefined {
   const context = resolveCursor(source, from, fields)
   if (context.kind === 'string') return stringInput(source, context.from, from, to, text)
-  // Text values are always quoted: the first character of one starts the
-  // quotes, unless it starts a prefix (`label:^`).
-  if (
-    context.kind === 'value' &&
-    context.field?.kind === 'text' &&
-    !context.item &&
-    from === to &&
-    text.length === 1 &&
-    !/[\s"(),]/.test(text) &&
-    (context.entry?.sigil || !sigils.some(sigil => sigil.startsWith(text)))
-  ) {
-    return { from, to, insert: quote(text), anchor: from + 2 }
-  }
+  const textValue = textValueInput(source, from, to, text, context)
+  if (textValue !== undefined) return textValue || undefined
   const selected = source.slice(from, to)
   if (text === '"') {
     // Quotes the selection, with the caret before the closing quote.
@@ -43,6 +32,61 @@ export function smartInput(
     const term = documentContext(source, fields).terms.find(term => term.to === from - 1)
     if (term?.items.length && !term.nested)
       return { from: from - 1, to: from, insert: ',', anchor: from }
+  }
+}
+
+// Typing in a text field's value, outside its quotes. Text is quoted, and a
+// text filter starts as `label:|""`, so:
+// - a word that could still name one of the field's functions stays before the
+//   quotes (`label:sta|""`), and `(` makes it that function: `starts_with("|")`;
+// - a prefix (`=`) is typed as usual, and `"` steps into the quotes;
+// - anything else goes into the quotes, with the word before it: `"sa|"`. In an
+//   empty value, the first character starts the quotes.
+// Returns null for typing as usual, undefined when the rule doesn't apply.
+function textValueInput(
+  source: string,
+  from: number,
+  to: number,
+  text: string,
+  context: CursorContext
+): Edit | null | undefined {
+  if (context.kind !== 'value' || context.field?.kind !== 'text') return
+  if (from !== to || text.length !== 1 || /[\s,)]/.test(text)) return
+  const item = context.item
+  const word = item?.firstChild?.name === 'Bare' && item.to === from ? item : undefined
+  const string = /^#*"/.test(source.slice(from)) ? stringParts(source, from) : undefined
+  // In an empty value, before quotes, or at the end of a bare word.
+  if (item && !word && !string) return
+  const name = word ? source.slice(word.from, from) : ''
+  const wordFrom = from - name.length
+  const functions = context.entry?.sigil
+    ? []
+    : context.field.operators
+        .filter(operator => operator.sigil.endsWith('('))
+        .map(operator => operator.sigil.slice(0, -1))
+  if (/\w/.test(text) && functions.some(fn => fn.startsWith(name + text))) return null
+  if (text === '(' && functions.includes(name)) {
+    const inner = string ? source.slice(from, string.to) : '""'
+    return {
+      from: wordFrom,
+      to: string?.to ?? from,
+      insert: `${name}(${inner})`,
+      anchor: wordFrom + name.length + 1 + /^#*"/.exec(inner)![0].length,
+    }
+  }
+  if (!name && !context.entry?.sigil && sigils.some(sigil => sigil.startsWith(text))) return null
+  if (text === '(') return
+  if (text === '"' && !name)
+    return string ? { from, to, insert: '', anchor: string.contentFrom } : undefined
+  // The word and the typed character go into the quotes, ahead of their text.
+  const typed = name + (text === '"' ? '' : text)
+  const content = typed + (string ? source.slice(string.contentFrom, string.contentTo) : '')
+  const hashes = hashesFor(content)
+  return {
+    from: wordFrom,
+    to: string?.to ?? from,
+    insert: quote(content, hashes),
+    anchor: wordFrom + hashes + 1 + typed.length,
   }
 }
 

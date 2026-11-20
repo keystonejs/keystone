@@ -24,7 +24,7 @@ it('joins the words at one level into a single search phrase', () => {
 it('compiles each value shape through the field operators', () => {
   expect(compile('label:jacket')).toEqual({ label: { contains: 'jacket' } })
   expect(compile('label:="jacket repair"')).toEqual({ label: { equals: 'jacket repair' } })
-  expect(compile('label:^jack label:$et')).toEqual({
+  expect(compile('label:starts_with(jack) label:ends_with("et")')).toEqual({
     AND: [{ label: { startsWith: 'jack' } }, { label: { endsWith: 'et' } }],
   })
   expect(compile('status:draft,published')).toEqual({ status: { in: ['draft', 'published'] } })
@@ -142,6 +142,22 @@ it('reads quoted text as written, with #s around text containing quotes', () => 
   expect(error('label:#"open"')).toMatchObject({ message: 'Close this text with "#.' })
 })
 
+it('checks function operators by name when compiling', () => {
+  // Any name( parses as a function; the field decides which exist.
+  expect(error('label:foo("x")')).toEqual({
+    message: "Label can't be compared with foo().",
+    at: 'foo(',
+  })
+  expect(error('count:starts_with(3)')).toMatchObject({
+    message: "Count can't be compared with starts_with().",
+  })
+  expect(error('label:starts_with()')).toMatchObject({
+    message: 'Enter a value inside starts_with()',
+  })
+  // ^ and $ are just text now.
+  expect(compile('label:^x$')).toEqual({ label: { contains: '^x$' } })
+})
+
 it('explains unfinished and unsupported terms', () => {
   expect(error('status:')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })
   expect(error('status: draft')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })
@@ -205,7 +221,7 @@ it('never applies an unfinished #( ) pick', () => {
 it('reads a comma as "or, on this field", with a prefix or range per value', () => {
   // Plain values use the field's list operator; anything else is an OR.
   expect(compile('status:draft,published')).toEqual({ status: { in: ['draft', 'published'] } })
-  expect(compile('label:^Review,^Other')).toEqual({
+  expect(compile('label:starts_with("Review"),starts_with(Other)')).toEqual({
     OR: [{ label: { startsWith: 'Review' } }, { label: { startsWith: 'Other' } }],
   })
   expect(compile('count:<3,>10')).toEqual({ OR: [{ count: { lt: 3 } }, { count: { gt: 10 } }] })

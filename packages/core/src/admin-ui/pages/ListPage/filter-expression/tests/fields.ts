@@ -51,8 +51,8 @@ export const fields: ExpressionField[] = [
     operators: [
       op('', 'value', 'contains', 'contains'),
       op('=', 'value', 'is exactly', 'equals'),
-      op('^', 'value', 'starts with', 'startsWith'),
-      op('$', 'value', 'ends with', 'endsWith'),
+      op('starts_with(', 'value', 'starts with', 'startsWith'),
+      op('ends_with(', 'value', 'ends with', 'endsWith'),
     ],
     resolve: (type, value) => ({ label: { [type]: value } }),
   },

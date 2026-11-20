@@ -46,7 +46,12 @@ it('suggests fields, then values and value prefixes', () => {
   expect(labels('tags:#t1 |').slice(0, 2)).toEqual(['Or another value', 'And another value'])
   expect(labels('status:draft jack|')).not.toContain('Or another value')
   // Each entry of a list has its own prefix.
-  expect(labels('label:^Review,|')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
+  expect(labels('label:starts_with("Review"),|')).toEqual([
+    'contains',
+    'is exactly',
+    'starts with',
+    'ends with',
+  ])
   expect(labels('status:|')).toEqual(['Draft', 'Published', 'In review', 'Is empty'])
   expect(labels('status:pub|')).toEqual(['Published'])
   expect(labels('done:|')).toEqual(['true', 'false'])
@@ -65,7 +70,9 @@ it('suggests fields, then values and value prefixes', () => {
     'Is empty',
   ])
   expect(labels('label:|')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
-  expect(at('label:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
+  // Text is quoted: its default operator starts the quotes. Numbers just type.
+  expect(at('label:|').options[0]).toMatchObject({ text: '""', caret: 1 })
+  expect(at('count:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
   // Before a value without a prefix, the prefixes can be added.
   expect(labels('label:|"jacket"')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
   expect(labels('author:|')).toEqual(['Pick a specific item…', 'Is empty', 'The author matching…'])
@@ -109,8 +116,12 @@ it('completes a term in steps', () => {
   expect(choose('status:draft |', 'Match either')).toBe('status:draft OR |')
   expect(choose('status:draft |', 'Or another value')).toBe('status:draft,|')
   expect(choose('tags:#t1 |', 'And another value')).toBe('tags:#t1 tags:|')
-  expect(choose('label:^Review,|', 'starts with')).toBe('label:^Review,^|')
-  expect(choose('label:|="jacket"', 'starts with')).toBe('label:^|"jacket"')
+  expect(choose('label:"Review",|', 'starts with')).toBe('label:"Review",starts_with("|")')
+  // A function wraps the value, and changing operator keeps the value.
+  expect(choose('label:|="jacket"', 'starts with')).toBe('label:starts_with("|jacket")')
+  expect(choose('label:|starts_with("jacket")', 'is exactly')).toBe('label:="|jacket"')
+  expect(choose('label:st|arts_with("jacket")', 'ends with')).toBe('label:ends_with("|jacket")')
+  expect(choose('label:|"jacket"', 'ends with')).toBe('label:ends_with("|jacket")')
   // Added before quoted text, the caret moves on into it.
   expect(choose('label:|""', 'is exactly')).toBe('label:="|"')
   expect(choose('count:|5', 'at least')).toBe('count:>=|5')

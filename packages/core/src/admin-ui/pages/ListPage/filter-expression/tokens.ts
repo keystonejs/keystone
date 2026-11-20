@@ -9,6 +9,7 @@ import {
   PickOpen,
   ValuePickOpen,
   Sigil,
+  CallOpen,
   ValueComma,
   RangeDots,
   NestedOpen,
@@ -34,7 +35,7 @@ const isIdentifier = (c: number) => isIdentifierStart(c) || (c >= 48 && c <= 57)
 const endsWord = (c: number) => c < 0 || isSpace(c) || c === OPEN || c === CLOSE || c === QUOTE
 // Characters that end a bare term value; `..` (a range) is checked separately.
 const endsValue = (c: number) => endsWord(c) || c === COMMA
-export const sigils = ['>=', '<=', '>', '<', '=', '^', '$']
+export const sigils = ['>=', '<=', '>', '<', '=']
 
 // The length of the quoted string here (`"…"` or `#"…"#`), if one starts here.
 function stringLength(input: InputStream) {
@@ -59,6 +60,12 @@ export const words = new ExternalTokenizer(
       if (next === COMMA && stack.canShift(ValueComma)) return input.acceptToken(ValueComma, 1)
       if (next === DOT && input.peek(1) === DOT && stack.canShift(RangeDots))
         return input.acceptToken(RangeDots, 2)
+      // `name(` starts an operator written as a function: `starts_with(`.
+      if (isIdentifierStart(next) && stack.canShift(CallOpen)) {
+        let i = 1
+        while (isIdentifier(input.peek(i)) && input.peek(i) !== DOT) i++
+        if (input.peek(i) === OPEN) return input.acceptToken(CallOpen, i + 1)
+      }
       if (stack.canShift(Sigil)) {
         for (const sigil of sigils) {
           if ([...sigil].every((char, i) => input.peek(i) === char.charCodeAt(0)))

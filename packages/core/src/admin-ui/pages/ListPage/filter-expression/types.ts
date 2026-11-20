@@ -1,8 +1,10 @@
 // How a term's value is written: `key:a`, `key:a,b` or `key:a..b`.
 export type Operand = 'value' | 'list' | 'range'
 
-// An operator is a value prefix (`>=`, `^`, … or '' for none) plus the value's
-// shape. Negation is never an operator: it is the `-` prefix on a term.
+// An operator is a value prefix (`>=`, `=`, … or '' for none) plus the value's
+// shape. A prefix ending in `(` is a function, closed by `)` after the value:
+// `starts_with("Re")`. Negation is never an operator: it is the `-` prefix on a
+// term.
 export type FieldOperator = {
   sigil: string
   operand: Operand
@@ -61,6 +63,11 @@ export type HighlightToken = {
   end: number
   role: 'field' | 'operator' | 'keyword' | 'value' | 'punctuation' | 'search'
   field?: ExpressionField
+}
+
+// An entry's text: its value, with the operator's prefix (and `)` for a function).
+export function withOperator(sigil: string, value: string) {
+  return sigil.endsWith('(') ? `${sigil}${value})` : sigil + value
 }
 
 export function findOperator(field: ExpressionField, sigil: string, operand: Operand) {
