@@ -1,6 +1,7 @@
 import type { SyntaxNode } from '@lezer/common'
 import { children, syntaxTree, text, walk } from './syntax.ts'
 import type { ExpressionField } from './types.ts'
+import { stringParts, stringValue } from './strings.ts'
 
 export type Range = { from: number; to: number }
 export type TermInfo = Range & {
@@ -64,15 +65,17 @@ export type CursorContext = Range & {
   pick?: Range & { field: ExpressionField; search: string }
 }
 
+// Whether the caret is in the text of the string starting at `from`, between
+// its delimiters (or anywhere after the opening one, while it's unclosed).
+function inString(source: string, from: number, cursor: number) {
+  const parts = stringParts(source, from)
+  return !!parts && cursor >= parts.contentFrom && (!parts.closed || cursor <= parts.contentTo)
+}
+
 export function itemText(source: string, item: SyntaxNode) {
   const token = item.firstChild ?? item
   const raw = text(source, token)
-  if (token.name !== 'ValueString') return raw
-  try {
-    return JSON.parse(raw) as string
-  } catch {
-    return raw.slice(1).replace(/"$/, '')
-  }
+  return token.name === 'ValueString' ? stringValue(raw) : raw
 }
 
 export type DocumentContext = {
@@ -291,9 +294,7 @@ export function resolveCursor(
       result.to = item?.to ?? cursor
       result.prefix = item ? source.slice(item.from, cursor) : ''
       if (item?.firstChild?.name === 'ValueString' && term.field?.kind !== 'select') {
-        const raw = text(source, item)
-        const closed = raw.length > 1 && /[^\\]"$|^""$/.test(raw)
-        if (cursor > item.from && (cursor < item.to || !closed)) result.kind = 'string'
+        if (inString(source, item.from, cursor)) result.kind = 'string'
       }
     }
     // An empty value slot: after the colon or prefix, or after a comma or `..`.
@@ -325,10 +326,8 @@ export function resolveCursor(
   }
 
   const token = tokenAt(source, cursor)
-  if (token?.name === 'String' && cursor > token.from) {
-    const raw = text(source, token)
-    const closed = raw.length > 1 && raw.endsWith('"') && !raw.endsWith('\\"')
-    if (cursor < token.to || !closed) {
+  if (token?.name === 'String') {
+    if (inString(source, token.from, cursor)) {
       result.kind = 'string'
       result.from = token.from
       result.to = token.to

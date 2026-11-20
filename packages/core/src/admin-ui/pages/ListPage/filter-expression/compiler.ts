@@ -1,6 +1,7 @@
 import type { SyntaxNode } from '@lezer/common'
 import { children, syntaxError, syntaxTree, text } from './syntax.ts'
 import { ExpressionError, findOperator, type ExpressionField, type Operand } from './types.ts'
+import { stringParts } from './strings.ts'
 
 type Where = Record<string, unknown>
 const and = (parts: Where[]) => (parts.length === 1 ? parts[0] : parts.length ? { AND: parts } : {})
@@ -29,11 +30,9 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
   }
   function string(node: SyntaxNode): string {
     const raw = text(source, node)
-    try {
-      const value = JSON.parse(raw)
-      if (typeof value === 'string') return value
-    } catch {}
-    return fail('Close this text with ".', node)
+    const parts = stringParts(raw)
+    if (parts?.closed) return raw.slice(parts.contentFrom, parts.contentTo)
+    return fail(`Close this text with "${'#'.repeat(parts?.hashes ?? 0)}.`, node)
   }
 
   function visit(node: SyntaxNode, available: ExpressionField[]): Where {

@@ -1,5 +1,6 @@
 import { itemText, type CursorContext } from './cursor.ts'
 import { sigils } from './tokens.ts'
+import { quote, stringParts } from './strings.ts'
 import type { ExpressionField } from './types.ts'
 export type { ExpressionField } from './types.ts'
 
@@ -31,7 +32,7 @@ export function formatValue(value: string) {
     !value.includes('..') &&
     value !== 'null'
     ? value
-    : JSON.stringify(value)
+    : quote(value)
 }
 
 function rank(field: ExpressionField, prefix: string) {
@@ -356,8 +357,18 @@ export function completionEdit(source: string, option: Suggestion, negative = fa
 
 // A space after the last element puts the caret ready for the next filter. It is
 // not added where a space would end something unfinished (`key:`, `a,`, `-`, …).
+function endsInOpenString(source: string) {
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] !== '"' && source[i] !== '#') continue
+    const parts = stringParts(source, i)
+    if (!parts) continue
+    if (!parts.closed) return true
+    i = parts.to - 1
+  }
+  return false
+}
+
 export function withTrailingSpace(source: string) {
   if (!source || /\s$/.test(source) || /(:|,|\.\.|-|\(|[>=<^$])$/.test(source)) return source
-  const quotes = source.replace(/\\./g, '').split('"').length - 1
-  return quotes % 2 ? source : source + ' '
+  return endsInOpenString(source) ? source : source + ' '
 }

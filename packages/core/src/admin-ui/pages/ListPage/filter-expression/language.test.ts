@@ -119,6 +119,8 @@ it('completes a term in steps', () => {
 it('writes values bare when that round-trips', () => {
   expect(formatValue('draft')).toBe('draft')
   expect(formatValue('in review')).toBe('"in review"')
+  expect(formatValue('say "hi"')).toBe('#"say "hi""#')
+  expect(formatValue('a "# b')).toBe('##"a "# b"##')
   expect(formatValue('null')).toBe('"null"')
   expect(formatValue('>5')).toBe('">5"')
   expect(formatValue('a,b')).toBe('"a,b"')

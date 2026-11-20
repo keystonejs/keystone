@@ -14,14 +14,15 @@ import {
   NestedOpen,
   Or,
   Minus,
+  String as StringToken,
 } from './parser.terms.ts'
+import { readString } from './strings.ts'
 
 const SPACE = /\s/
 const isSpace = (c: number) => c >= 0 && SPACE.test(String.fromCharCode(c))
 const OPEN = 40, // (
   CLOSE = 41, // )
   QUOTE = 34, // "
-  BACKSLASH = 92,
   COLON = 58,
   COMMA = 44,
   DOT = 46,
@@ -35,19 +36,10 @@ const endsWord = (c: number) => c < 0 || isSpace(c) || c === OPEN || c === CLOSE
 const endsValue = (c: number) => endsWord(c) || c === COMMA
 export const sigils = ['>=', '<=', '>', '<', '=', '^', '$']
 
-function readString(input: InputStream, offset = 0) {
-  // Unterminated strings run to the end of the input, like the String token.
-  let i = offset + 1
-  for (;;) {
-    const c = input.peek(i)
-    if (c < 0) return i
-    if (c === BACKSLASH) {
-      i += input.peek(i + 1) < 0 ? 1 : 2
-      continue
-    }
-    i++
-    if (c === QUOTE) return i
-  }
+// The length of the quoted string here (`"…"` or `#"…"#`), if one starts here.
+function stringLength(input: InputStream) {
+  if (input.next !== QUOTE && input.next !== HASH) return
+  return readString(i => input.peek(i), 0)?.to
 }
 
 // Term values must touch the token before them: whitespace ends a term.
@@ -73,8 +65,10 @@ export const words = new ExternalTokenizer(
             return input.acceptToken(Sigil, sigil.length)
         }
       }
-      if (next === QUOTE && stack.canShift(ValueString))
-        return input.acceptToken(ValueString, readString(input))
+      if (stack.canShift(ValueString)) {
+        const length = stringLength(input)
+        if (length) return input.acceptToken(ValueString, length)
+      }
       if (next === HASH && input.peek(1) === OPEN && stack.canShift(ValuePickOpen))
         return input.acceptToken(ValuePickOpen, 2)
       if (next === HASH && stack.canShift(RefValue)) {
@@ -92,6 +86,10 @@ export const words = new ExternalTokenizer(
     }
 
     // At the start of an element.
+    if (stack.canShift(StringToken)) {
+      const length = stringLength(input)
+      if (length) return input.acceptToken(StringToken, length)
+    }
     if (endsWord(next)) return
     if (next === MINUS && stack.canShift(Minus)) {
       const after = input.peek(1)

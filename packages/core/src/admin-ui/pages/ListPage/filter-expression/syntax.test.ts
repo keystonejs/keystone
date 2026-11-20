@@ -41,6 +41,19 @@ it('reads words as search text and key:value as terms', () => {
   )
 })
 
+it('reads quoted text without escapes, and #"…"# text containing quotes', () => {
+  const value = (item: string) =>
+    `AndExpression(Term(Key,Colon,TermValue(ValueList(Entry(Item(${item}))))))`
+  expect(tree('label:"a\\"')).toBe(value('ValueString'))
+  expect(tree('label:#"say "hi""#')).toBe(value('ValueString'))
+  expect(tree('label:##"a"#b"##')).toBe(value('ValueString'))
+  expect(tree('#"say "hi""# jacket')).toBe('AndExpression(Search(String),Search(Word))')
+  // `#` still starts references and pickers.
+  expect(tree('author:#a1')).toBe(value('RefValue'))
+  expect(tree('#a1')).toBe('AndExpression(ItemRef)')
+  expect(tree('author:#(jane)')).toContain('Picker')
+})
+
 it('parses value prefixes, lists, ranges and nested filters', () => {
   expect(tree('count:>=3')).toBe(
     'AndExpression(Term(Key,Colon,TermValue(ValueList(Entry(Sigil,Item(Bare))))))'

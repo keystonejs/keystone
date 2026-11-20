@@ -5,11 +5,12 @@
 // Words are search text; `key:value` terms are filters. Terms contain no
 // whitespace: value tokens are only produced directly after the previous token
 // (see tokens.ts), so `status: draft` is an unfinished term followed by a word.
+// Quoted text has no escapes: `"…"`, or Swift-style `#"…"#` to contain `"`.
 
 @top Query { OrExpression }
 
 @external tokens words from "./tokens.ts" {
-  Key, Word, Bare, ValueString, RefValue, ItemRef, PickOpen, ValuePickOpen, Sigil, ValueComma, RangeDots, NestedOpen, Or, Minus
+  Key, Word, String, Bare, ValueString, RefValue, ItemRef, PickOpen, ValuePickOpen, Sigil, ValueComma, RangeDots, NestedOpen, Or, Minus
 }
 
 @precedence { negation }
@@ -43,7 +44,6 @@ element { Negation | Group | Term | Search | ItemRef | Picker }
 
 @tokens {
   space { $[ \t\n\r]+ }
-  String { '"' (!["\\] | "\\" _)* '"'? }
   OpenParen { "(" }
   CloseParen { ")" }
   Colon { ":" }

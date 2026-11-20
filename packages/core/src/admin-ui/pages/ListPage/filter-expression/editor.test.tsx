@@ -197,7 +197,26 @@ it('offers value prefixes for a number, then waits for the number', async () => 
   expect(editor.snapshot().content).toBe('count:>=3|')
 })
 
-it('pairs quotes, escapes them inside text, and steps over the closing one', async () => {
+it('adds #s to text as it comes to contain quotes, rather than escaping them', async () => {
+  const editor = await makeEditor('label:"a|b"', fields)
+  await editor.type('"')
+  expect(editor.snapshot().content).toBe('label:#"a"|b"#')
+  await editor.type('#')
+  expect(editor.snapshot().content).toBe('label:##"a"#|b"##')
+  // A backslash is just text.
+  const backslash = await makeEditor('label:"a|"', fields)
+  await backslash.type('\\')
+  expect(backslash.snapshot().content).toBe('label:"a\\|"')
+  // The closing delimiter is stepped over as a whole.
+  const end = await makeEditor('label:#"a"b|"#', fields)
+  await end.type('"')
+  expect(end.snapshot().content).toBe('label:#"a"b"#|')
+  const empty = await makeEditor('label:#"|"#', fields)
+  await empty.press('Backspace')
+  expect(empty.snapshot().content).toBe('label:|')
+})
+
+it('pairs quotes and steps over the closing one', async () => {
   const editor = await makeEditor('label:|', fields)
   await editor.type('"jacket ')
   expect(editor.snapshot().content).toBe('label:"jacket |"')

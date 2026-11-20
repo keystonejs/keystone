@@ -56,7 +56,7 @@ import {
   toggleNegationAt,
 } from './query.ts'
 import { isFilterObject } from './json-filter.ts'
-import { canPasteFilter, pairBackspace, smartInput } from './editing.ts'
+import { canPasteFilter, pairBackspace, pasteIntoString, smartInput } from './editing.ts'
 import type { ExpressionField } from './types.ts'
 
 export type RelatedItem = { id: string; label: string }
@@ -698,6 +698,22 @@ export function CodeMirrorEditor(props: {
               const text = event.clipboardData?.getData('text/plain')
               if (!text) return false
               const { from, to } = view.state.selection.main
+              const intoString = pasteIntoString(
+                view.state.doc.toString(),
+                from,
+                to,
+                text,
+                current.current.fields
+              )
+              if (intoString) {
+                event.preventDefault()
+                view.dispatch({
+                  changes: { from: intoString.from, to: intoString.to, insert: intoString.insert },
+                  selection: { anchor: intoString.anchor },
+                  userEvent: 'input.paste',
+                })
+                return true
+              }
               if (!canPasteFilter(view.state.doc.toString(), from, current.current.fields))
                 return false
               let value: unknown

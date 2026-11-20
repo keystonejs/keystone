@@ -134,6 +134,14 @@ it('compares dates as whole days, and accepts relative dates', () => {
   }
 })
 
+it('reads quoted text as written, with #s around text containing quotes', () => {
+  expect(compile('label:"a\\b"')).toEqual({ label: { contains: 'a\\b' } })
+  expect(compile('label:#"say "hi""#')).toEqual({ label: { contains: 'say "hi"' } })
+  expect(compile('label:##"a"#b"##')).toEqual({ label: { contains: 'a"#b' } })
+  expect(compile('#"say "hi""# x')).toEqual({ search: 'say "hi" x' })
+  expect(error('label:#"open"')).toMatchObject({ message: 'Close this text with "#.' })
+})
+
 it('explains unfinished and unsupported terms', () => {
   expect(error('status:')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })
   expect(error('status: draft')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })

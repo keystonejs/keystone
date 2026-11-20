@@ -3,15 +3,15 @@ import {LRParser} from "@lezer/lr"
 import {words} from "./tokens.ts"
 export const parser = LRParser.deserialize({
   version: 14,
-  states: "&rOqQROOOxQRO'#CoO!PQQO'#CrOOQP'#C{'#C{OxQRO'#C}O!gQRO'#CnOOQP'#DU'#DUOOQP'#DO'#DOO!zQRO'#CmO#_QRO'#DQO#rQRO'#ClO#rQRO'#ClQOQQOOO#}QQO,59ZO$eQRO,59^O%[QQO,59iOOQP,59Y,59YOOQP-E6|-E6|OOQP,59l,59lOOQP-E7O-E7OO%aQRO,59WOOQP1G.u1G.uOxQRO'#CxOOQP'#Cw'#CwO&aQRO'#CvO&hQRO'#CvOOQP'#Cv'#CvO&xQRO'#CuOxQRO'#CzOOQP'#Ct'#CtOOQP1G.x1G.xOOQP1G/T1G/TO'mQQO,59dO'rQRO,59eO(sQRO,59bOOQP,59b,59bO)kQRO'#DPO*bQRO,59aO+VQQO,59fOOQP1G/O1G/OOOQP1G/P1G/POOQP,59k,59kOOQP-E6}-E6}OOQP1G/Q1G/Q",
-  stateData: "+[~OwOS~OPQOQROUUOVSO]XO^TOdPOpRO~Ou`P~PVOe`P~PVOg^O~OPQOQROVSOdPOpRO~OU`O]bX^bXubXebX~P!UOUUO^TO]aXuaXeaX~P!UOUUO^TO]tXutXetX~P!UO]XOu`Xe`X~OeeO~ORgOSgOTgOWfOXiO~O[lOPfaQfaUfaVfa]fa^fadfapfaufaefa~P$SOeoO~O]XOu`ae`a~OPjXQjXUjXVjXYjX]jX^jXdjXpjXujXejX~OZqO~P%lORgOSgOTgOWfO~P%lOYtOPiXQiXUiXViX]iX^iXdiXpiXuiXeiX~OewO~ORgOSgOTgOWfOPmaQmaUmaVmaYma]ma^madmapmaumaema~OZqOPjaQjaUjaVjaYja]ja^jadjapjaujaeja~OPsXQsXUsXVsXYsX]sX^sXdsXpsXusXesX~P$SOYtOPiaQiaUiaVia]ia^iadiapiauiaeia~Oe{O~O",
-  goto: "$iyPPPPPPPPPPPPPPPPz!Z!e!nPP!nP!z!}#Q#W#b#h!}!nP!n#o#z$QPPP$`Q[OQ]PQ_SQpfRvlYZOPSflRbX_UOPSWXfl^UOPSWXflR`TRn^Rm^Qk^RytSh^tQriRxqXg^iqtSj^tRsi[WOPSXflRaWQukRzuYYOPSflScYdRdZ_VOPSWXfl",
-  nodeNames: "⚠ Key Word Bare ValueString RefValue ItemRef PickOpen ValuePickOpen Sigil ValueComma RangeDots NestedOpen Or Minus Query OrExpression AndExpression Negation Group OpenParen CloseParen Term Colon TermValue ValueList Entry Item Picker Range NestedQuery Search String Picker",
+  states: "&rOqQROOOxQRO'#CpO!PQQO'#CsOOQP'#C|'#C|OxQRO'#C}O!gQRO'#CoOOQP'#DU'#DUOOQP'#DO'#DOO!zQRO'#CnO#_QRO'#DQO#rQRO'#CmO#rQRO'#CmQOQQOOO#}QQO,59[O$eQRO,59_O%[QQO,59iOOQP,59Z,59ZOOQP-E6|-E6|OOQP,59l,59lOOQP-E7O-E7OO%aQRO,59XOOQP1G.v1G.vOxQRO'#CyOOQP'#Cx'#CxO&aQRO'#CwO&hQRO'#CwOOQP'#Cw'#CwO&xQRO'#CvOxQRO'#C{OOQP'#Cu'#CuOOQP1G.y1G.yOOQP1G/T1G/TO'mQQO,59eO'rQRO,59fO(sQRO,59cOOQP,59c,59cO)kQRO'#DPO*bQRO,59bO+VQQO,59gOOQP1G/P1G/POOQP1G/Q1G/QOOQP,59k,59kOOQP-E6}-E6}OOQP1G/R1G/R",
+  stateData: "+[~OwOS~OPQOQRORROVUOWSO^XO_TOePO~OuaP~PVOfaP~PVOh^O~OPQOQRORROWSOePO~OV`O^cX_cXucXfcX~P!UOVUO_TO^bXubXfbX~P!UOVUO_TO^tXutXftX~P!UO^XOuaXfaX~OfeO~OSgOTgOUgOXfOYiO~O]lOPgaQgaRgaVgaWga^ga_gaegaugafga~P$SOfoO~O^XOuaafaa~OPkXQkXRkXVkXWkXZkX^kX_kXekXukXfkX~O[qO~P%lOSgOTgOUgOXfO~P%lOZtOPjXQjXRjXVjXWjX^jX_jXejXujXfjX~OfwO~OSgOTgOUgOXfOPnaQnaRnaVnaWnaZna^na_naenaunafna~O[qOPkaQkaRkaVkaWkaZka^ka_kaekaukafka~OPsXQsXRsXVsXWsXZsX^sX_sXesXusXfsX~P$SOZtOPjaQjaRjaVjaWja^ja_jaejaujafja~Of{O~O",
+  goto: "$iyPPPPPPPPPPPPPPPPPz!Z!e!nPP!nP!z!}#Q#W#b#h!}!n!n#o#z$QPPP$`Q[OQ]PQ_SQpfRvlYZOPSflRbX_UOPSWXfl^UOPSWXflR`TRn^Rm^Qk^RytSh^tQriRxqXg^iqtSj^tRsi[WOPSXflRaWQukRzuYYOPSflScYdRdZ_VOPSWXfl",
+  nodeNames: "⚠ Key Word String Bare ValueString RefValue ItemRef PickOpen ValuePickOpen Sigil ValueComma RangeDots NestedOpen Or Minus Query OrExpression AndExpression Negation Group OpenParen CloseParen Term Colon TermValue ValueList Entry Item Picker Range NestedQuery Search Picker",
   maxTerm: 40,
   skippedNodes: [0],
   repeatNodeCount: 3,
-  tokenData: "#}~RWXYkYZk]^kpqkrs|xy#nyz#s![!]#x~pSw~XYkYZk]^kpqk~!RVp~Or|rs!hs#O|#O#P!m#P;'S|;'S;=`#h<%lO|~!mOp~~!pRO;'S|;'S;=`!y;=`O|~#OWp~Or|rs!hs#O|#O#P!m#P;'S|;'S;=`#h;=`<%l|<%lO|~#kP;=`<%l|~#sOd~~#xOe~~#}Og~",
+  tokenData: "!Y~RVXYhYZh]^hpqhxyyyz!O![!]!T~mSw~XYhYZh]^hpqh~!OOe~~!TOf~~!YOh~",
   tokenizers: [words, 0],
-  topRules: {"Query":[0,15]},
+  topRules: {"Query":[0,16]},
   tokenPrec: 0
 })
