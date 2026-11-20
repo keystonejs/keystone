@@ -60,8 +60,19 @@ export type EditorDateContext = DateContext & {
 }
 const refresh = StateEffect.define<null>()
 // Keystar's checkIcon, as the Columns menu shows it for selected items.
-const CHECK_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+function checkIcon() {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke-width', '2')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  const path = document.createElementNS(ns, 'path')
+  path.setAttribute('d', 'M20 6 9 17l-5-5')
+  svg.appendChild(path)
+  return svg
+}
 const refreshItems = StateEffect.define<null>()
 
 class ReferenceWidget extends WidgetType {
@@ -728,7 +739,7 @@ export function CodeMirrorEditor(props: {
                     box.className = 'cm-filter-completion-check'
                     box.dataset.checked = String(checked)
                     box.setAttribute('aria-hidden', 'true')
-                    if (checked) box.innerHTML = CHECK_ICON
+                    if (checked) box.appendChild(checkIcon())
                     wrapper.appendChild(box)
                   }
                   const positive = document.createElement('span')
