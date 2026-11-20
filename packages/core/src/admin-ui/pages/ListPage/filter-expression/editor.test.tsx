@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
+import { completionStatus } from '@codemirror/autocomplete'
 import { makeEditor } from './tests/editor.tsx'
 import { fields } from './tests/fields.ts'
 
@@ -311,6 +312,19 @@ it('excludes the filter at the caret with Alt+Shift+N, and includes it again', a
   expect(editor.snapshot().content).toBe('jacket -status:dr|aft')
   await editor.press('n', { alt: true, shift: true })
   expect(editor.snapshot().content).toBe('jacket status:dr|aft')
+})
+
+it('keeps the same menu open while the cursor moves', async () => {
+  const editor = await makeEditor('jacket status:dr|aft', fields)
+  const menu = editor.view.dom.querySelector('.cm-tooltip-autocomplete')
+  expect(menu).not.toBeNull()
+  // Including moves made before the completions for the last one arrive.
+  for (const anchor of [15, 16, 17, 14, 13, 9]) {
+    editor.view.dispatch({ selection: { anchor }, userEvent: 'select' })
+    expect(editor.view.dom.querySelector('.cm-tooltip-autocomplete')).toBe(menu)
+  }
+  await vi.waitFor(() => expect(completionStatus(editor.view.state)).toBe('active'))
+  expect(editor.view.dom.querySelector('.cm-tooltip-autocomplete')).toBe(menu)
 })
 
 it('excludes or groups the selected filters with Alt+Shift+N and Alt+Shift+G', async () => {

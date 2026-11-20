@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { ChangeSet, EditorSelection, EditorState, Prec, StateEffect } from '@codemirror/state'
+import {
+  ChangeSet,
+  EditorSelection,
+  EditorState,
+  Prec,
+  StateEffect,
+  Transaction,
+} from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -884,6 +891,29 @@ export function CodeMirrorEditor(props: {
               userEvent: 'input.type',
             })
             return true
+          }),
+          // CodeMirror closes the completions on any cursor-only move, and the
+          // listener below reopens them a moment later, so the menu flashes.
+          // Moves while the menu is open (or refreshing) count as typing: CodeMirror
+          // keeps the menu up while it asks for the completions at the new spot.
+          EditorState.transactionFilter.of(tr => {
+            if (
+              !tr.selection ||
+              !tr.changes.empty ||
+              tr.isUserEvent('input') ||
+              completionStatus(tr.startState) === null
+            ) {
+              return tr
+            }
+            const addToHistory = tr.annotation(Transaction.addToHistory)
+            return {
+              selection: tr.selection,
+              effects: tr.effects,
+              scrollIntoView: tr.scrollIntoView,
+              userEvent: 'input.type',
+              annotations:
+                addToHistory === undefined ? [] : [Transaction.addToHistory.of(addToHistory)],
+            }
           }),
           decorations,
           EditorView.updateListener.of(update => {
