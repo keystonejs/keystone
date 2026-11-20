@@ -56,14 +56,22 @@ export function fieldSuggestions(context: CursorContext): Suggestion[] {
     // Relationships go straight to a filter of the related items, caret inside:
     // left empty, it matches any related item.
     const related = !!field.fields && !!field.resolveNested
-    const text = related ? `${field.path}:()` : `${field.path}:`
+    // Text values are quoted, so a text filter starts with its quotes, caret
+    // inside; its operators are offered before them (`label:|""`).
+    const quoted = field.kind === 'text'
+    const text = related ? `${field.path}:()` : quoted ? `${field.path}:""` : `${field.path}:`
     return {
       label: field.label,
       detail: text,
       from: context.from,
       to: context.to,
       text: context.kind === 'key' ? field.path : text,
-      caret: context.kind === 'key' ? field.path.length + 1 : related ? text.length - 1 : undefined,
+      caret:
+        context.kind === 'key'
+          ? field.path.length + 1
+          : related || quoted
+            ? text.length - 1
+            : undefined,
       next: true,
       field,
       negative:
@@ -150,6 +158,8 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
   // Each comma-separated entry has its own prefix, so these are per entry.
   const entry = context.entry
   const atStart = !entry
+  // The caret is at the start of a value that has no prefix.
+  const beforeValue = !!entry && !entry.sigil && context.cursor === entry.from
   const editingSigil = !!entry?.sigil && context.cursor < entry.sigil.to
   // The whole value is still empty: term-level choices (pick, nested) apply.
   const termEmpty = !term.entries.length
@@ -199,11 +209,11 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
   }
   // Fields without values to list (text, numbers) start with their default
   // operator, which has no prefix: choosing it, or Escape, leaves the caret to
-  // type the value. Text is always quoted, so choosing it on a text field
-  // starts the quotes. On an existing prefix, it removes the prefix.
+  // type the value. On an existing prefix, it removes the prefix. Before a
+  // value without a prefix (`label:|"jacket"`), the prefixes can be added.
   const fallback = field.operators.find(op => !op.sigil && op.operand === 'value')
   const enumerable = ['boolean', 'select', 'date'].includes(field.kind) || !!field.relationship
-  if (fallback && !enumerable && (atStart || editingSigil))
+  if (fallback && !enumerable && (atStart || beforeValue || editingSigil))
     options.push(
       editingSigil
         ? {
@@ -214,40 +224,31 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
             text: '',
             next: true,
           }
-        : field.kind === 'text'
-          ? {
-              label: fallback.label,
-              detail: '',
-              from: context.cursor,
-              to: context.cursor,
-              text: '""',
-              caret: 1,
-            }
-          : {
-              label: fallback.label,
-              detail: 'esc',
-              from: context.cursor,
-              to: context.cursor,
-              text: '',
-              dismiss: true,
-            }
+        : {
+            label: fallback.label,
+            detail: 'esc',
+            from: context.cursor,
+            to: context.cursor,
+            text: '',
+            dismiss: true,
+          }
     )
   if (!editingSigil && enumerable && field.kind !== 'select' && field.resolveNull && single)
     value('Is empty', 'null', 'null')
-  if ((atStart || editingSigil) && field.kind !== 'date') {
+  if ((atStart || beforeValue || editingSigil) && field.kind !== 'date') {
     const seen = new Set<string>()
     for (const operator of field.operators) {
       if (!operator.sigil || seen.has(operator.sigil)) continue
       seen.add(operator.sigil)
-      // A new text value starts its quotes after the prefix.
-      const quote = field.kind === 'text' && !editingSigil
+      // Before quoted text, the caret moves on into it.
+      const opening = beforeValue ? /^#*"/.exec(context.source.slice(entry!.from))?.[0] : undefined
       options.push({
         label: operator.label,
         detail: operator.sigil,
         from: entry?.from ?? context.cursor,
-        to: entry?.sigil?.to ?? context.cursor,
-        text: quote ? `${operator.sigil}""` : operator.sigil,
-        ...(quote ? { caret: operator.sigil.length + 1 } : { next: true }),
+        to: (entry?.sigil?.to ?? context.cursor) + (opening?.length ?? 0),
+        text: operator.sigil + (opening ?? ''),
+        ...(opening ? {} : { next: true }),
       })
     }
   }

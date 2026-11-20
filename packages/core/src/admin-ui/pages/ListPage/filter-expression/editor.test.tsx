@@ -135,24 +135,39 @@ it('joins a typed comma onto the value before it', async () => {
   `)
 })
 
-it('starts a quoted text value with its default operator', async () => {
+it('starts a text value with its default operator, which just closes the menu', async () => {
   const editor = await makeEditor('label:|', fields)
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     label:|
 
-    [x] contains
-    [ ] is exactly   =
-    [ ] starts with  ^
-    [ ] ends with    $
+    [x] contains     esc
+    [ ] is exactly     =
+    [ ] starts with    ^
+    [ ] ends with      $
   `)
   await editor.press('Enter')
   expect(editor.snapshot()).toMatchInlineSnapshot(`
-    label:"|"
+    label:|
 
     (no completions)
   `)
   await editor.type('jacket')
   expect(editor.snapshot().content).toBe('label:"jacket|"')
+})
+
+it('starts a text filter with its quotes, and offers its operators before them', async () => {
+  const editor = await makeEditor('|', fields)
+  await editor.type('lab')
+  await editor.press('Enter')
+  expect(editor.snapshot().content).toBe('label:"|"')
+  editor.view.dispatch({ selection: { anchor: 6 }, userEvent: 'select' })
+  await vi.waitFor(() =>
+    expect(currentCompletions(editor.view.state).map(option => option.label)).toContain(
+      'is exactly'
+    )
+  )
+  await editor.choose('is exactly')
+  expect(editor.snapshot().content).toBe('label:="|"')
 })
 
 it('quotes a text value as its first character is typed, but not a prefix or other values', async () => {
@@ -209,7 +224,7 @@ it('picks a related item with a #( ) query, like the relationship select', async
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     author:#(|)
 
-    [ ] Name              name:
+    [ ] Name            name:""
     [ ] Verified      verified:
     [x] Jane Austen   #author-1
     [ ] Emily Brontë  #author-2
@@ -232,7 +247,7 @@ it('works inside a relationship filter as at the top level, plus picking an item
     author:(|)
 
     [ ] Pick a specific item…        #()
-    [ ] Name                       name:
+    [ ] Name                     name:""
     [ ] Verified               verified:
   `)
   // A field prefix highlights the field; other words are a search of authors.

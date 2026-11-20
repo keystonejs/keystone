@@ -65,9 +65,9 @@ it('suggests fields, then values and value prefixes', () => {
     'Is empty',
   ])
   expect(labels('label:|')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
-  // Text values are quoted as they're started; numbers aren't.
-  expect(at('label:|').options[0]).toMatchObject({ text: '""', caret: 1 })
-  expect(at('count:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
+  expect(at('label:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
+  // Before a value without a prefix, the prefixes can be added.
+  expect(labels('label:|"jacket"')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
   expect(labels('author:|')).toEqual(['Pick a specific item…', 'Is empty', 'The author matching…'])
   expect(labels('tags:|')).toEqual([
     'Pick a specific item…',
@@ -109,10 +109,11 @@ it('completes a term in steps', () => {
   expect(choose('status:draft |', 'Match either')).toBe('status:draft OR |')
   expect(choose('status:draft |', 'Or another value')).toBe('status:draft,|')
   expect(choose('tags:#t1 |', 'And another value')).toBe('tags:#t1 tags:|')
-  expect(choose('label:^Review,|', 'starts with')).toBe('label:^Review,^"|"')
-  expect(choose('label:|', 'is exactly')).toBe('label:="|"')
-  // Changing an existing prefix keeps the value as it is.
+  expect(choose('label:^Review,|', 'starts with')).toBe('label:^Review,^|')
   expect(choose('label:|="jacket"', 'starts with')).toBe('label:^|"jacket"')
+  // Added before quoted text, the caret moves on into it.
+  expect(choose('label:|""', 'is exactly')).toBe('label:="|"')
+  expect(choose('count:|5', 'at least')).toBe('count:>=|5')
 })
 
 it('writes values bare when that round-trips', () => {
