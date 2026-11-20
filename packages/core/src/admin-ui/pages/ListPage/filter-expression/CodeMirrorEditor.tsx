@@ -37,10 +37,12 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { tokenSchema } from '@keystar/ui/style'
 import { filterLanguage, rememberSyntax } from './syntax.ts'
 import { hoistSearchText, lineBreakEdits, whitespaceEdits } from './format.ts'
-import { documentContext, itemText, resolveCursor, type DateContext } from './cursor.ts'
+import { itemText, resolveCursor, type DateContext } from './cursor.ts'
 import {
   completionEdit,
+  finishPicking,
   formatValue,
+  pickToggle,
   prefixMatchesField,
   suggestionsForContext,
   withTrailingSpace,
@@ -179,6 +181,9 @@ export function CodeMirrorEditor(props: {
     const checkedOptions = new WeakMap<Completion, boolean>()
     // The select option just toggled, for the source it produced.
     let toggled: { source: string; label: string } | undefined
+    // While the mouse selects, pills keep their place: turning one into its
+    // (often much longer) text mid-drag would move the text under the pointer.
+    let pointerSelecting = false
     // Exclude forms shown while Shift is held: the label and the inserted text.
     const negativeLabels = new WeakMap<Completion, { label: string; detail: string }>()
     const itemOptions = new WeakSet<Completion>()
@@ -193,6 +198,11 @@ export function CodeMirrorEditor(props: {
       const selected = selectedCompletionIndex(view.state)
       // Select options toggle, and space finishes the filter.
       const toggling = options.some(option => checkedOptions.has(option))
+      const picking = !!resolveCursor(
+        view.state.doc.toString(),
+        view.state.selection.main.head,
+        current.current.fields
+      ).picking
       // A hint with `swap` reserves the width of its other word too, so the
       // menu doesn't change size when the shortcut flips it.
       const swapped: { text: string; word: string; swap: string }[] = []
@@ -203,7 +213,8 @@ export function CodeMirrorEditor(props: {
             ? '↵ toggle'
             : '↵ choose',
         '↑↓ move',
-        ...(toggling ? ['space done'] : []),
+        // Select values finish with space; picked items with Escape.
+        ...(toggling && !picking ? ['space done'] : []),
       ]
       const shiftExcludes = options.some(option => negativeLabels.has(option))
       if (shiftExcludes) hints.push('⇧ exclude')
@@ -227,7 +238,7 @@ export function CodeMirrorEditor(props: {
           hints.push(`${alt}⇧N exclude`)
         }
       }
-      hints.push('esc close')
+      hints.push(toggling && picking ? 'esc done' : 'esc close')
       const text = hints.join('   ')
       if (tooltip.getAttribute('data-hints') === text) return
       tooltip.setAttribute('data-hints', text)
@@ -343,44 +354,31 @@ export function CodeMirrorEditor(props: {
       const editingSigil = !!cursor.entry?.sigil && cursor.cursor < cursor.entry.sigil.to
       const options: Option[] =
         cursor.date && cursor.kind === 'value' && !editingSigil ? [] : suggestionsForContext(cursor)
-      // Related items are suggested only when picking one: in `#(…)`, or when an
+      // Related items are suggested only when picking: in `#(…)`, or when an
       // item pill is selected to replace it. Inside `#(…)` the query is the
-      // select's: filters above the results, the first result highlighted, and
-      // picking one replaces the whole `#(…)` with the item, `id:a1` (or
-      // `(id:a1)` as a relationship's value). Picking inside `key:(…)`
-      // finishes the filter: `author:(#(ja|))` → `author:(id:a1) |`.
+      // select's: filters above the results, the first result highlighted.
+      // Results toggle in and out of an `id:` list like select values, the
+      // picker staying for more (see pickToggle); Escape finishes.
       const picking = cursor.picking
-      const target = picking
-      const inOwner =
-        target &&
-        documentContext(source, current.current.fields).scopes.some(
-          scope => scope.owner && scope.from <= target.from && target.to <= scope.to
-        )
-      const closing = inOwner ? /^\s*\)/.exec(source.slice(target.to))?.[0] : undefined
       const related = picking
         ? {
             field: picking.field,
-            from: picking.from,
-            to: picking.to + (closing?.length ?? 0),
             search: source
               .slice(picking.from + 2, source[picking.to - 1] === ')' ? picking.to - 1 : picking.to)
               .trim(),
-            suffix: closing ? ')' : '',
-            // On its own `id:a1`; as `id:`'s value `a1`; as a relationship's
-            // value `(id:a1)`.
-            write: (id: string) =>
-              picking.field.kind !== 'id'
-                ? `(id:${formatValue(id)})`
-                : /[:,]$/.test(source.slice(0, picking.from))
-                  ? formatValue(id)
-                  : `id:${formatValue(id)}`,
+            edit: (id: string) =>
+              pickToggle(source, picking, cursor.cursor, id, current.current.fields),
           }
         : cursor.reference
           ? {
               ...cursor.reference,
               search: '',
-              suffix: '',
-              write: (id: string) => formatValue(id),
+              edit: (id: string) => ({
+                from: cursor.reference!.from,
+                to: cursor.reference!.to,
+                text: formatValue(id),
+                finish: true,
+              }),
             }
           : undefined
       if (related) {
@@ -397,10 +395,7 @@ export function CodeMirrorEditor(props: {
           ...items.map(item => ({
             label: item.label,
             detail: item.id,
-            from: related.from,
-            to: related.to,
-            text: related.write(item.id) + related.suffix,
-            finish: true,
+            ...related.edit(item.id),
             item,
             field: related.field,
             section: withResults ? 'Results' : undefined,
@@ -578,7 +573,7 @@ export function CodeMirrorEditor(props: {
           if (
             update.docChanged ||
             update.transactions.some(tr => tr.effects.some(effect => effect.is(refresh))) ||
-            (update.selectionSet && selected(update.view) !== this.selected)
+            (update.selectionSet && !pointerSelecting && selected(update.view) !== this.selected)
           ) {
             const result = this.build(update.view)
             this.decorations = result.decorations
@@ -593,8 +588,8 @@ export function CodeMirrorEditor(props: {
           // References become chips once their item has been looked up: its
           // label, or "Unknown author" when it is missing or inaccessible.
           const labels = current.current.labels
-          this.selected = selected(view)
-          const ranges = view.state.selection.ranges
+          this.selected = pointerSelecting ? '' : selected(view)
+          const ranges = pointerSelecting ? [] : view.state.selection.ranges
           const references = queryReferences(source, fields).filter(
             ref =>
               labels.has(`${ref.listKey}:${ref.id}`) &&
@@ -758,6 +753,15 @@ export function CodeMirrorEditor(props: {
             },
             mousedown(event, view) {
               if ((event.target as HTMLElement).closest('.cm-tooltip')) return
+              if (!(event.target as HTMLElement).closest('.cm-filter-reference')) {
+                pointerSelecting = true
+                const up = () => {
+                  window.removeEventListener('mouseup', up)
+                  pointerSelecting = false
+                  if (alive) view.dispatch({ effects: refresh.of(null) })
+                }
+                window.addEventListener('mouseup', up)
+              }
               navigated = false
               completionDismissed = false
               queueMicrotask(() => {
@@ -884,6 +888,23 @@ export function CodeMirrorEditor(props: {
               {
                 key: 'Escape',
                 run: view => {
+                  // After picking items in `#(…)`, Escape finishes the list.
+                  const source = view.state.doc.toString()
+                  const { picking } = resolveCursor(
+                    source,
+                    view.state.selection.main.head,
+                    current.current.fields
+                  )
+                  const finish = picking && finishPicking(source, picking, current.current.fields)
+                  if (finish) {
+                    closeCompletion(view)
+                    view.dispatch({
+                      changes: { from: finish.from, to: finish.to, insert: finish.insert },
+                      selection: { anchor: finish.anchor },
+                      userEvent: 'input.complete',
+                    })
+                    return true
+                  }
                   navigated = false
                   completionDismissed = true
                   current.current.onEscape()
@@ -979,13 +1000,18 @@ export function CodeMirrorEditor(props: {
           }),
           // CodeMirror closes the completions on any cursor-only move, and the
           // listener below reopens them a moment later, so the menu flashes.
-          // Moves while the menu is open (or refreshing) count as typing: CodeMirror
-          // keeps the menu up while it asks for the completions at the new spot.
+          // Caret moves while the menu is open (or refreshing) count as typing:
+          // CodeMirror keeps the menu up while it asks for the completions at the
+          // new spot. Only caret moves from the keyboard: selections, and the
+          // pointer (which tracks its own events while dragging), are left alone.
           EditorState.transactionFilter.of(tr => {
             if (
               !tr.selection ||
               !tr.changes.empty ||
               tr.isUserEvent('input') ||
+              tr.isUserEvent('select.pointer') ||
+              !tr.startState.selection.main.empty ||
+              !tr.selection.ranges.every(range => range.empty) ||
               completionStatus(tr.startState) === null
             ) {
               return tr

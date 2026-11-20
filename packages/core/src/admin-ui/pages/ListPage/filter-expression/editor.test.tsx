@@ -264,19 +264,35 @@ it('picks a related item with a #( ) query, like the relationship select', async
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     author:#(|)
 
-    [ ] Name              name:
-    [ ] Verified      verified:
-    [x] Jane Austen    author-1
-    [ ] Emily Brontë   author-2
+    [ ] Name                name:
+    [ ] Verified        verified:
+    [x]   Jane Austen    author-1
+    [ ]   Emily Brontë   author-2
   `)
   await editor.type('jan')
   expect(search).toHaveBeenLastCalledWith(
     fields.find(f => f.path === 'author'),
     'jan'
   )
+  // Picking toggles items into an id: list, keeping the picker for more.
   await editor.press('Enter')
-  expect(editor.snapshot().content).toBe('author:(id:author-1) |')
+  expect(editor.snapshot().content).toBe('author:(id:author-1,#(jan|))')
   expect(onReference).toHaveBeenCalledWith('Author', authors[0])
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    author:(id:author-1,#(jan|))
+
+    [x] ✓ Jane Austen   author-1
+    [ ]   Emily Brontë  author-2
+  `)
+  await editor.press('ArrowDown')
+  await editor.press('Enter')
+  expect(editor.snapshot().content).toBe('author:(id:author-1,author-2,#(jan|))')
+  // The toggled item stays highlighted, so Enter takes it out again.
+  await editor.press('Enter')
+  expect(editor.snapshot().content).toBe('author:(id:author-1,#(jan|))')
+  // Escape finishes: the picker goes, and the caret moves on.
+  await editor.press('Escape')
+  expect(editor.snapshot().content).toBe('author:(id:author-1) |')
 })
 
 it('works inside a relationship filter as at the top level, plus picking an item', async () => {
@@ -307,6 +323,8 @@ it('works inside a relationship filter as at the top level, plus picking an item
     'verified:true ja'
   )
   await picking.press('Enter')
+  expect(picking.snapshot().content).toBe('author:(id:author-1,#(verified:true ja|))')
+  await picking.press('Escape')
   expect(picking.snapshot().content).toBe('author:(id:author-1) |')
 })
 
@@ -324,14 +342,30 @@ it('picks an item of the list itself with #( ) on its own, and # is otherwise te
     ''
   )
   await own.press('Enter')
+  expect(own.snapshot().content).toBe('id:author-1,#(|)')
+  await own.press('Escape')
   expect(own.snapshot().content).toBe('id:author-1 |')
-  // As id:'s value, the pick is an entry, and another can follow a comma.
-  const value = await makeEditor('id:#(|)', fields, { search })
-  await value.press('Enter')
-  expect(value.snapshot().content).toBe('id:author-1 |')
-  const more = await makeEditor('id:p1,#(|)', fields, { search })
+  // As id:'s value, picks join the list; items already in it are checked.
+  const more = await makeEditor('id:p1,author-2,#(|)', fields, { search })
+  expect(more.snapshot()).toMatchInlineSnapshot(`
+    id:p1,author-2,#(|)
+
+    [ ] Label              label:
+    [ ] Status            status:
+    [ ] Count              count:
+    [ ] Done                done:
+    [ ] Finish by       finishBy:
+    [ ] Author          author:()
+    [ ] Tags              tags:()
+    [x]   Jane Austen    author-1
+    [ ] ✓ Emily Brontë   author-2
+  `)
   await more.press('Enter')
-  expect(more.snapshot().content).toBe('id:p1,author-1 |')
+  expect(more.snapshot().content).toBe('id:p1,author-2,author-1,#(|)')
+  // Escape with nothing picked just closes the menu.
+  const none = await makeEditor('id:#(|)', fields, { search })
+  await none.press('Escape')
+  expect(none.snapshot().content).toBe('id:#(|)')
   // `#ja` is a search, not a pick.
   const text = await makeEditor('author:#ja|', fields, { search })
   expect(text.snapshot().autocomplete).toEqual([])
