@@ -1,5 +1,6 @@
 import type { ExpressionField } from './types.ts'
 import { documentContext, resolveCursor } from './cursor.ts'
+import { sigils } from './tokens.ts'
 
 type Edit = { from: number; to: number; insert: string; anchor: number }
 
@@ -18,6 +19,20 @@ export function smartInput(
       return { from, to: from + 1, insert: '"', anchor: from + 1 }
     const insert = JSON.stringify(text).slice(1, -1)
     return insert === text ? undefined : { from, to, insert, anchor: from + insert.length }
+  }
+  // Text values are always quoted: the first character of one starts the
+  // quotes, unless it starts a prefix (`label:^`).
+  if (
+    context.kind === 'value' &&
+    context.field?.kind === 'text' &&
+    !context.item &&
+    from === to &&
+    text.length === 1 &&
+    !/[\s"(),]/.test(text) &&
+    (context.entry?.sigil || !sigils.some(sigil => sigil.startsWith(text)))
+  ) {
+    const insert = JSON.stringify(text)
+    return { from, to, insert, anchor: from + insert.length - 1 }
   }
   const selected = source.slice(from, to)
   if (text === '"') {

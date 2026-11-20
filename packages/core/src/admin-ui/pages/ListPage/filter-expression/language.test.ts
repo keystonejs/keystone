@@ -65,7 +65,9 @@ it('suggests fields, then values and value prefixes', () => {
     'Is empty',
   ])
   expect(labels('label:|')).toEqual(['contains', 'is exactly', 'starts with', 'ends with'])
-  expect(at('label:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
+  // Text values are quoted as they're started; numbers aren't.
+  expect(at('label:|').options[0]).toMatchObject({ text: '""', caret: 1 })
+  expect(at('count:|').options[0]).toMatchObject({ detail: 'esc', text: '', dismiss: true })
   expect(labels('author:|')).toEqual(['Pick a specific item…', 'Is empty', 'The author matching…'])
   expect(labels('tags:|')).toEqual([
     'Pick a specific item…',
@@ -107,7 +109,10 @@ it('completes a term in steps', () => {
   expect(choose('status:draft |', 'Match either')).toBe('status:draft OR |')
   expect(choose('status:draft |', 'Or another value')).toBe('status:draft,|')
   expect(choose('tags:#t1 |', 'And another value')).toBe('tags:#t1 tags:|')
-  expect(choose('label:^Review,|', 'starts with')).toBe('label:^Review,^|')
+  expect(choose('label:^Review,|', 'starts with')).toBe('label:^Review,^"|"')
+  expect(choose('label:|', 'is exactly')).toBe('label:="|"')
+  // Changing an existing prefix keeps the value as it is.
+  expect(choose('label:|="jacket"', 'starts with')).toBe('label:^|"jacket"')
 })
 
 it('writes values bare when that round-trips', () => {

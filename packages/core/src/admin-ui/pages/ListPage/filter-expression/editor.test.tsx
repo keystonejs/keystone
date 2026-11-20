@@ -135,24 +135,39 @@ it('joins a typed comma onto the value before it', async () => {
   `)
 })
 
-it('starts a text value with its default operator, which just closes the menu', async () => {
+it('starts a quoted text value with its default operator', async () => {
   const editor = await makeEditor('label:|', fields)
   expect(editor.snapshot()).toMatchInlineSnapshot(`
     label:|
 
-    [x] contains     esc
-    [ ] is exactly     =
-    [ ] starts with    ^
-    [ ] ends with      $
+    [x] contains
+    [ ] is exactly   =
+    [ ] starts with  ^
+    [ ] ends with    $
   `)
   await editor.press('Enter')
   expect(editor.snapshot()).toMatchInlineSnapshot(`
-    label:|
+    label:"|"
 
     (no completions)
   `)
   await editor.type('jacket')
-  expect(editor.snapshot().content).toBe('label:jacket|')
+  expect(editor.snapshot().content).toBe('label:"jacket|"')
+})
+
+it('quotes a text value as its first character is typed, but not a prefix or other values', async () => {
+  const text = await makeEditor('label:|', fields)
+  await text.type('j')
+  expect(text.snapshot().content).toBe('label:"j|"')
+  const prefixed = await makeEditor('label:|', fields)
+  await prefixed.type('^j')
+  expect(prefixed.snapshot().content).toBe('label:^"j|"')
+  const number = await makeEditor('count:|', fields)
+  await number.type('3')
+  expect(number.snapshot().content).toBe('count:3|')
+  const select = await makeEditor('status:|', fields)
+  await select.type('d')
+  expect(select.snapshot().content).toBe('status:d|')
 })
 
 it('offers value prefixes for a number, then waits for the number', async () => {

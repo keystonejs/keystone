@@ -199,7 +199,8 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
   }
   // Fields without values to list (text, numbers) start with their default
   // operator, which has no prefix: choosing it, or Escape, leaves the caret to
-  // type the value. On an existing prefix, it removes the prefix.
+  // type the value. Text is always quoted, so choosing it on a text field
+  // starts the quotes. On an existing prefix, it removes the prefix.
   const fallback = field.operators.find(op => !op.sigil && op.operand === 'value')
   const enumerable = ['boolean', 'select', 'date'].includes(field.kind) || !!field.relationship
   if (fallback && !enumerable && (atStart || editingSigil))
@@ -213,14 +214,23 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
             text: '',
             next: true,
           }
-        : {
-            label: fallback.label,
-            detail: 'esc',
-            from: context.cursor,
-            to: context.cursor,
-            text: '',
-            dismiss: true,
-          }
+        : field.kind === 'text'
+          ? {
+              label: fallback.label,
+              detail: '',
+              from: context.cursor,
+              to: context.cursor,
+              text: '""',
+              caret: 1,
+            }
+          : {
+              label: fallback.label,
+              detail: 'esc',
+              from: context.cursor,
+              to: context.cursor,
+              text: '',
+              dismiss: true,
+            }
     )
   if (!editingSigil && enumerable && field.kind !== 'select' && field.resolveNull && single)
     value('Is empty', 'null', 'null')
@@ -229,13 +239,15 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
     for (const operator of field.operators) {
       if (!operator.sigil || seen.has(operator.sigil)) continue
       seen.add(operator.sigil)
+      // A new text value starts its quotes after the prefix.
+      const quote = field.kind === 'text' && !editingSigil
       options.push({
         label: operator.label,
         detail: operator.sigil,
         from: entry?.from ?? context.cursor,
         to: entry?.sigil?.to ?? context.cursor,
-        text: operator.sigil,
-        next: true,
+        text: quote ? `${operator.sigil}""` : operator.sigil,
+        ...(quote ? { caret: operator.sigil.length + 1 } : { next: true }),
       })
     }
   }
