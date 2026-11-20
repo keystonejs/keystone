@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
-import { completionStatus } from '@codemirror/autocomplete'
+import {
+  completionStatus,
+  currentCompletions,
+  selectedCompletionIndex,
+} from '@codemirror/autocomplete'
+import type { EditorView } from '@codemirror/view'
 import { makeEditor } from './tests/editor.tsx'
 import { fields } from './tests/fields.ts'
 
@@ -325,6 +330,29 @@ it('keeps the same menu open while the cursor moves', async () => {
   }
   await vi.waitFor(() => expect(completionStatus(editor.view.state)).toBe('active'))
   expect(editor.view.dom.querySelector('.cm-tooltip-autocomplete')).toBe(menu)
+})
+
+it('reserves the wider of exclude and include in the hints, so the menu keeps its size', async () => {
+  const swap = (editor: { view: { dom: Element } }) =>
+    [...(editor.view.dom.querySelector('.cm-filter-completion-hint-swap')?.children ?? [])].map(
+      word =>
+        `${word.textContent}${word.classList.contains('cm-filter-completion-hint-reserved') ? ' (reserved)' : ''}`
+    )
+  const editor = await makeEditor('jacket status:dr|aft', fields)
+  await vi.waitFor(() => expect(swap(editor)).toEqual(['exclude', 'include (reserved)']))
+  await editor.press('n', { alt: true, shift: true })
+  await vi.waitFor(() => expect(swap(editor)).toEqual(['include', 'exclude (reserved)']))
+})
+
+it('highlights the select option for the entry the caret moves onto', async () => {
+  const highlighted = (editor: { view: EditorView }) =>
+    currentCompletions(editor.view.state)[selectedCompletionIndex(editor.view.state) ?? -1]?.label
+  const editor = await makeEditor('status:draft,pub|lished', fields)
+  await vi.waitFor(() => expect(highlighted(editor)).toBe('Published'))
+  editor.view.dispatch({ selection: { anchor: 9 }, userEvent: 'select' })
+  await vi.waitFor(() => expect(highlighted(editor)).toBe('Draft'))
+  editor.view.dispatch({ selection: { anchor: 19 }, userEvent: 'select' })
+  await vi.waitFor(() => expect(highlighted(editor)).toBe('Published'))
 })
 
 it('excludes or groups the selected filters with Alt+Shift+N and Alt+Shift+G', async () => {

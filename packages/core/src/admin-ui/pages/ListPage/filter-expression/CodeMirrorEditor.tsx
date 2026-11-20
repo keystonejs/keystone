@@ -37,7 +37,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { tokenSchema } from '@keystar/ui/style'
 import { filterLanguage, rememberSyntax } from './syntax.ts'
 import { hoistSearchText, lineBreakEdits, whitespaceEdits } from './format.ts'
-import { documentContext, resolveCursor, type DateContext } from './cursor.ts'
+import { documentContext, itemText, resolveCursor, type DateContext } from './cursor.ts'
 import {
   completionEdit,
   formatValue,
@@ -203,6 +203,9 @@ export function CodeMirrorEditor(props: {
       const selected = selectedCompletionIndex(view.state)
       // Select options toggle, and space finishes the filter.
       const toggling = options.some(option => checkedOptions.has(option))
+      // A hint with `swap` reserves the width of its other word too, so the
+      // menu doesn't change size when the shortcut flips it.
+      const swapped: { text: string; word: string; swap: string }[] = []
       const hints = [
         selected === null
           ? '↵ apply'
@@ -218,17 +221,56 @@ export function CodeMirrorEditor(props: {
       const alt = mac ? '⌥' : 'Alt+'
       const source = view.state.doc.toString()
       if (from !== to) {
-        if (selectionTarget(source, from, to)) hints.push(`${alt}⇧N exclude`, `${alt}⇧G group`)
+        if (selectionTarget(source, from, to)) {
+          swapped.push({ text: `${alt}⇧N exclude`, word: 'exclude', swap: 'include' })
+          hints.push(`${alt}⇧N exclude`, `${alt}⇧G group`)
+        }
       } else {
         // The caret's element can be excluded, or included again, in place. When
         // Shift already excludes the chosen suggestion, that is the hint shown.
         const element = elementAt(source, from)
-        if (element?.name === 'Negation') hints.push(`${alt}⇧N include`)
-        else if (element && !shiftExcludes) hints.push(`${alt}⇧N exclude`)
+        if (element?.name === 'Negation') {
+          swapped.push({ text: `${alt}⇧N include`, word: 'include', swap: 'exclude' })
+          hints.push(`${alt}⇧N include`)
+        } else if (element && !shiftExcludes) {
+          swapped.push({ text: `${alt}⇧N exclude`, word: 'exclude', swap: 'include' })
+          hints.push(`${alt}⇧N exclude`)
+        }
       }
       hints.push('esc close')
       const text = hints.join('   ')
-      if (tooltip.getAttribute('data-hints') !== text) tooltip.setAttribute('data-hints', text)
+      if (tooltip.getAttribute('data-hints') === text) return
+      tooltip.setAttribute('data-hints', text)
+      let footer = tooltip.querySelector(':scope > .cm-filter-completion-hints')
+      if (!footer) {
+        footer = document.createElement('div')
+        footer.className = 'cm-filter-completion-hints'
+        footer.setAttribute('aria-hidden', 'true')
+        tooltip.appendChild(footer)
+      }
+      footer.replaceChildren(
+        ...hints.map(hint => {
+          const span = document.createElement('span')
+          const swap = swapped.find(item => item.text === hint)
+          if (!swap) {
+            span.textContent = hint
+            return span
+          }
+          span.append(hint.slice(0, -swap.word.length))
+          // Both words in one grid cell: the wider sets the width, and only
+          // the current one shows.
+          const words = document.createElement('span')
+          words.className = 'cm-filter-completion-hint-swap'
+          const shown = document.createElement('span')
+          shown.textContent = swap.word
+          const reserved = document.createElement('span')
+          reserved.textContent = swap.swap
+          reserved.className = 'cm-filter-completion-hint-reserved'
+          words.append(shown, reserved)
+          span.append(words)
+          return span
+        })
+      )
     }
 
     function formattingChanges(view: EditorView, source: string, cursor?: number) {
@@ -437,8 +479,24 @@ export function CodeMirrorEditor(props: {
         toggled?.source === source
           ? options.findIndex(option => option.label === toggled!.label)
           : -1
+      // The select option for the entry the caret is on, as the multiple
+      // selection's current item.
+      const under =
+        cursor.kind === 'value' && cursor.field?.kind === 'select' && cursor.item
+          ? itemText(source, cursor.item).toLowerCase()
+          : undefined
+      const onItem =
+        under === undefined
+          ? -1
+          : options.findIndex(
+              option =>
+                checkedOptions.has(option) &&
+                (option.label.toLowerCase() === under ||
+                  negativeDetails.get(option)?.toLowerCase() === under)
+            )
       const firstItem = options.findIndex(option => itemOptions.has(option))
       if (again >= 0) desired = again
+      else if (onItem >= 0) desired = onItem
       else if (cursor.pick || (cursor.required && cursor.field?.relationship))
         desired = firstItem >= 0 ? firstItem : 0
       else if (cursor.required) desired = 0
@@ -922,7 +980,13 @@ export function CodeMirrorEditor(props: {
               completionDismissed = false
               current.current.onChange(update.state.doc.toString())
             }
-            if (update.selectionSet && !update.docChanged) completionDismissed = false
+            if (update.selectionSet && !update.docChanged) {
+              completionDismissed = false
+              // Moving the caret picks the highlighted option afresh, from what
+              // it is now on.
+              navigated = false
+              toggled = undefined
+            }
             if (update.focusChanged && update.view.hasFocus) {
               navigated = false
               completionDismissed = false
@@ -1079,18 +1143,29 @@ export function CodeMirrorEditor(props: {
               maxWidth: 'min(640px, 90vw)',
               fontFamily: tokenSchema.typography.fontFamily.base,
             },
-            '.cm-tooltip-autocomplete[data-hints]::after': {
-              content: 'attr(data-hints)',
-              display: 'block',
+            // CodeMirror re-appends its list when the options change, so the
+            // hints footer is ordered last rather than placed last.
+            '.cm-tooltip.cm-tooltip-autocomplete': {
+              display: 'flex',
+              flexDirection: 'column',
+            },
+            '.cm-filter-completion-hints': {
+              order: 1,
+              display: 'flex',
+              flexWrap: 'wrap',
+              columnGap: tokenSchema.size.space.large,
               paddingBlock: tokenSchema.size.space.regular,
               paddingInline: tokenSchema.size.space.medium,
               borderTop: `${tokenSchema.size.border.regular} solid ${tokenSchema.color.border.muted}`,
               color: tokenSchema.color.foreground.neutralTertiary,
               fontSize: tokenSchema.typography.text.small.size,
               lineHeight: '16px',
-              whiteSpace: 'pre-wrap',
+              whiteSpace: 'nowrap',
               wordSpacing: '2px',
             },
+            '.cm-filter-completion-hint-swap': { display: 'inline-grid' },
+            '.cm-filter-completion-hint-swap > span': { gridArea: '1 / 1' },
+            '.cm-filter-completion-hint-reserved': { visibility: 'hidden' },
             '.cm-tooltip-autocomplete.cm-tooltip-below': { marginTop: '18px' },
             '.cm-tooltip-autocomplete.cm-tooltip-above': { marginTop: '-18px' },
             '.cm-tooltip.cm-tooltip-autocomplete > ul': {
