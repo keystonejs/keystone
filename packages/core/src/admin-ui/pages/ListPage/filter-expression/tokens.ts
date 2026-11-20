@@ -4,8 +4,6 @@ import {
   Word,
   Bare,
   ValueString,
-  PickOpen,
-  ValuePickOpen,
   Sigil,
   CallOpen,
   ValueComma,
@@ -74,8 +72,6 @@ export const words = new ExternalTokenizer(
         const length = stringLength(input)
         if (length) return input.acceptToken(ValueString, length)
       }
-      if (next === HASH && input.peek(1) === OPEN && stack.canShift(ValuePickOpen))
-        return input.acceptToken(ValuePickOpen, 2)
       if (stack.canShift(Bare) && !endsValue(next)) {
         let i = 0
         while (!endsValue(input.peek(i)) && !(input.peek(i) === DOT && input.peek(i + 1) === DOT))
@@ -94,8 +90,6 @@ export const words = new ExternalTokenizer(
       const after = input.peek(1)
       if (after < 0 || !(isSpace(after) || after === CLOSE)) return input.acceptToken(Minus, 1)
     }
-    if (next === HASH && input.peek(1) === OPEN && stack.canShift(PickOpen))
-      return input.acceptToken(PickOpen, 2)
     if (isIdentifierStart(next) && stack.canShift(Key)) {
       let i = 1
       while (isIdentifier(input.peek(i))) i++

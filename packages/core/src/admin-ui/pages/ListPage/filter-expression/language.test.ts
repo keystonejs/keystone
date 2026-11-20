@@ -51,7 +51,11 @@ it('suggests fields, then values and value prefixes', () => {
   ])
   // An item of the list is id:, offered by its name rather than the list's.
   expect(labels('id|')).toEqual(['ID'])
-  expect(labels('id:|')[0]).toBe('Pick a specific item…')
+  // In id:, the search results are the suggestions (see the editor).
+  expect(labels('id:|')).toEqual([])
+  expect(labels('author:|')[0]).toBe('Pick a specific item…')
+  expect(choose('author:|', 'Pick a specific item…')).toBe('author:(id:|)')
+  expect(choose('author:(|)', 'ID')).toBe('author:(id:|)')
   expect(labels('status:draft |')).toContain('Match either')
   // After a value: another for the same field ("or"), and for to-many, "and".
   expect(labels('status:draft |').slice(0, 1)).toEqual(['Or another value'])
@@ -93,8 +97,8 @@ it('suggests fields, then values and value prefixes', () => {
     'Any tags matching…',
     'No tags matching…',
   ])
-  // Inside a relationship filter: the top-level suggestions, plus picking an item.
-  expect(labels('author:(|)')).toEqual(['Pick a specific item…', 'Name', 'Verified', 'ID'])
+  // Inside a relationship filter: the top-level suggestions.
+  expect(labels('author:(|)')).toEqual(['Name', 'Verified', 'ID'])
   expect(labels('author:(ver|)')).toEqual(['Verified'])
   expect(labels('label:"jack|')).toEqual([])
 })

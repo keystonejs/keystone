@@ -62,8 +62,6 @@ export type CursorContext = Range & {
   previous?: TermInfo
   // The relationship whose nested filter `key:(…)` the caret is in.
   owner?: ExpressionField
-  // The `#(…)` picker the caret is in: its query picks an item of this field.
-  picking?: Range & { field: ExpressionField }
 }
 
 // Whether the caret is in the text of the string starting at `from`, between
@@ -87,12 +85,8 @@ export type DocumentContext = {
   scopes: (Range & {
     fields: ExpressionField[]
     owner?: ExpressionField
-    // A `#(…)` picker: the field whose item is picked, and the whole `#(…)`.
-    picking?: Range & { field: ExpressionField }
   })[]
 }
-// Inside `#(…)`: the picked list's filters and search, but not `#` itself.
-const pickerFields = (fields: ExpressionField[]) => fields.filter(field => field.kind !== 'id')
 
 const documents = new WeakMap<ExpressionField[], Map<string, DocumentContext>>()
 export function documentContext(source: string, fields: ExpressionField[]): DocumentContext {
@@ -163,12 +157,6 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
             listKey: field.relationship!.listKey,
           })
         })
-      for (const item of term.items) {
-        const picker = item.getChild('Picker')
-        // `id:#(…)` picks an item of the list itself, with its own filters.
-        if (picker && field)
-          visitPicker(picker, field, field.kind === 'id' ? available : (field.fields ?? []))
-      }
       if (nested) {
         const open = nested.getChild('NestedOpen')!
         const close = nested.getChild('CloseParen')
@@ -183,24 +171,7 @@ export function documentContext(source: string, fields: ExpressionField[]): Docu
       }
       return
     }
-    if (node.name === 'Picker') {
-      const field = available.find(field => field.kind === 'id')
-      if (field) visitPicker(node, field, available)
-      return
-    }
     for (const child of children(node)) visit(child, available)
-  }
-  function visitPicker(node: SyntaxNode, field: ExpressionField, available: ExpressionField[]) {
-    const open = node.firstChild!
-    const close = node.getChild('CloseParen')
-    const inner = pickerFields(available)
-    document.scopes.push({
-      from: open.to,
-      to: close?.from ?? node.to,
-      fields: inner,
-      picking: { field, from: node.from, to: node.to },
-    })
-    for (const child of children(node)) visit(child, inner)
   }
   visit(syntaxTree(source).topNode, fields)
   cache.set(source, document)
@@ -232,7 +203,6 @@ export function resolveCursor(
     .sort((a, b) => a.to - a.from - (b.to - b.from))[0]
   const available = scope?.fields ?? fields
   const owner = scope?.owner
-  const picking = scope?.picking
   const before = source.slice(0, cursor)
   const result: CursorContext = {
     source,
@@ -246,7 +216,6 @@ export function resolveCursor(
     afterElement: false,
     required: false,
     owner,
-    picking,
   }
   if (selection && selection.from !== selection.to) {
     result.reference = document.references.find(
@@ -257,7 +226,7 @@ export function resolveCursor(
   // Terms are innermost-first so a nested term wins over its parent.
   const term = document.terms
     .filter(term => term.from <= cursor && cursor <= term.to)
-    // Not when the caret is inside a nested filter or picker within the term.
+    // Not when the caret is inside a nested filter within the term.
     .filter(
       term =>
         !document.scopes.some(

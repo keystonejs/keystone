@@ -2,6 +2,7 @@ import type { ExpressionField } from './types.ts'
 import { documentContext, resolveCursor, type CursorContext } from './cursor.ts'
 import { sigils } from './tokens.ts'
 import { hashesFor, quote, stringParts } from './strings.ts'
+import { finishPicking, idPicking } from './language.ts'
 
 type Edit = { from: number; to: number; insert: string; anchor: number }
 
@@ -17,6 +18,12 @@ export function smartInput(
 ): Edit | undefined {
   const context = resolveCursor(source, from, fields)
   if (context.kind === 'string') return stringInput(source, context.from, from, to, text)
+  // Space after picking items, with nothing typed, finishes the list.
+  if (text === ' ' && from === to && source[from - 1] === ',') {
+    const picking = idPicking(source, from, fields)
+    const finish = picking && !picking.query ? finishPicking(source, picking) : undefined
+    if (finish) return finish
+  }
   const textValue = textValueInput(source, from, to, text, context)
   if (textValue !== undefined) return textValue || undefined
   const selected = source.slice(from, to)

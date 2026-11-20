@@ -213,11 +213,11 @@ it('takes quoted empty text literally', () => {
   expect(error('label:=')).toMatchObject({ message: 'Enter a value after =.' })
 })
 
-it('never applies an unfinished #( ) pick', () => {
-  for (const source of ['author:#(jane)', '#(jane)', 'author:(#())'])
-    expect(error(source)).toMatchObject({
-      message: 'Pick an item from the list, or remove the #( ).',
-    })
+it('never applies an id: list still being picked', () => {
+  // Picking leaves the list ending in a comma, ready for the next search.
+  expect(error('author:(id:a1,)')).toMatchObject({
+    message: 'Add a value after the comma, or remove it.',
+  })
 })
 
 it('reads a comma as "or, on this field", with a prefix or range per value', () => {

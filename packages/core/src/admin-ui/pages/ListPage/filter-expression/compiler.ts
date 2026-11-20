@@ -93,8 +93,6 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
       }
       case 'Term':
         return term(node, available)
-      case 'Picker':
-        return fail('Pick an item from the list, or remove the #( ).', node)
     }
     return fail('Finish this filter.', node)
   }
@@ -169,7 +167,6 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
     if (range && items.length < 2) fail('Add the end of the range after ..', range)
     const raw = items.map(item => {
       const token = item.firstChild!
-      if (token.name === 'Picker') fail('Pick an item from the list, or remove the #( ).', token)
       return {
         node: item,
         quoted: token.name === 'ValueString',

@@ -3,15 +3,15 @@ import {LRParser} from "@lezer/lr"
 import {words} from "./tokens.ts"
 export const parser = LRParser.deserialize({
   version: 14,
-  states: "'[OnQROOOuQRO'#CoO|QQO'#CrOOQP'#C|'#C|OuQRO'#C}O!dQRO'#CnOOQP'#DU'#DUOOQP'#DO'#DOO!tQRO'#CmO#UQRO'#DQO#fQRO'#ClO#fQRO'#ClQOQQOOO#qQQO,59ZO$XQRO,59^O${QQO,59iOOQP,59Y,59YOOQP-E6|-E6|OOQP,59l,59lOOQP-E7O-E7OO%QQRO,59WOOQP1G.u1G.uOuQRO'#CxOOQP'#Cw'#CwO%}QRO'#CvO&UQRO'#CzO&dQRO'#CvOOQP'#Cv'#CvO&qQRO'#CuOuQRO'#C{OOQP'#Ct'#CtOOQP1G.x1G.xOOQP1G/T1G/TO'cQQO,59dO'hQRO,59eOOQP,59f,59fO(cQQO,59fO(hQRO,59bOOQP,59b,59bO)]QRO'#DPO*PQRO,59aO*qQQO,59gOOQP1G/O1G/OOOQP1G/P1G/POOQP1G/Q1G/QOOQP,59k,59kOOQP-E6}-E6}OOQP1G/R1G/R",
-  stateData: "*v~OwOS~OPQOQRORROUSO]XO^TOdPO~Ou`P~PVOe`P~PVOg^O~OPQOQRORROUSOdPO~O]bX^bXubXebX~P!RO^TO]aXuaXeaX~P!RO^TO]tXutXetX~P!RO]XOu`Xe`X~OeeO~OSgOTgOVfOWjOXiO~O[mOPfaQfaRfaUfa]fa^fadfaufaefa~P#vOepO~O]XOu`ae`a~OPjXQjXRjXUjXYjX]jX^jXdjXujXejX~OZrO~P%]OSgOTgOVfOesO~OSgOTgOVfO~P%]OYwOPiXQiXRiXUiX]iX^iXdiXuiXeiX~OezO~OSgOTgOVfOPmaQmaRmaUmaYma]ma^madmaumaema~Oe|O~OZrOPjaQjaRjaUjaYja]ja^jadjaujaeja~OPsXQsXRsXUsXYsX]sX^sXdsXusXesX~P#vOYwOPiaQiaRiaUia]ia^iadiauiaeia~Oe!PO~O",
-  goto: "$qyPPPPPPPPPPPPPPPPz!Z!e!nPP!nP!z!}#Q#W#e#l#s!}!n!n#w$S$YPPP$hQ[OQ]PQ_SQqfRymYZOPSfmRbX_UOPSWXfm^UOPSWXfmR`TRo^Rn^Ql^R}wSh^wQtiQujR{rZg^ijrwSk^wRvjTk^w[WOPSXfmRaWQxlR!OxYYOPSfmScYdRdZ_VOPSWXfm",
-  nodeNames: "⚠ Key Word String Bare ValueString PickOpen ValuePickOpen Sigil CallOpen ValueComma RangeDots NestedOpen Or Minus Query OrExpression AndExpression Negation Group OpenParen CloseParen Term Colon TermValue ValueList Entry Item Picker Range Call NestedQuery Search Picker",
-  maxTerm: 40,
+  states: "&fOkQROOOrQRO'#CmOyQQO'#CpOOQP'#Cy'#CyO!OQRO'#ClOOQP'#DQ'#DQOOQP'#Cz'#CzO!{QRO'#CkO#YQRO'#C|O#gQRO'#CjO#gQRO'#CjQOQQOOO#rQQO,59XO#wQRO,59[OOQP,59W,59WOOQP-E6x-E6xOOQP,59h,59hOOQP-E6z-E6zO$rQRO,59UOOQP1G.s1G.sOOQP'#Cu'#CuO%lQRO'#CtO%sQRO'#CwO&OQRO'#CtOOQP'#Ct'#CtO&YQRO'#CsOrQRO'#CxOOQP'#Cr'#CrOOQP1G.v1G.vO&wQRO,59bOOQP,59c,59cO'lQQO,59cO'qQRO,59`OOQP,59`,59`O(cQRO'#C{O)^QRO,59_O){QQO,59dOOQP1G.|1G.|OOQP1G.}1G.}OOQP,59g,59gOOQP-E6y-E6yOOQP1G/O1G/O",
+  stateData: "*Q~OsOS~OPQOQRORROZWO[SObPO~Oq^P~PVOc^P~PVOe]O~OPQOQRORRObPOZ`X[`Xq`Xc`X~OPQOQRORRO[SObPO~OZ_Xq_Xc_X~P!jOZpXqpXcpX~P!jOZWOq^Xc^X~OccO~OSdOTdOUgOVfOYjOPdaQdaRdaZda[dabdaqdacda~OZWOq^ac^a~OPhXQhXRhXWhXZhX[hXbhXqhXchX~OXmO~P$}OSdOTdOcnO~OSdOTdO~P$}OWrOPgXQgXRgXZgX[gXbgXqgXcgX~OSdOTdOPjaQjaRjaWjaZja[jabjaqjacja~OcvO~OXmOPhaQhaRhaWhaZha[habhaqhacha~OSdOTdOUgOVfOPoXQoXRoXWoXZoX[oXboXqoXcoX~OWrOPgaQgaRgaZga[gabgaqgacga~OcyO~O",
+  goto: "$SuPPPPPPPPPPPPPPv!P!X!`PP!`P!j!m!p!v#T#[!m!`#`#i#oPPP#{QZOQ[PRtjUYOPjR`WZTOPVWjYTOPVWjR^SRl]Rk]Qi]RwrSe]rQofQpgRumSh]rRqgTh]rWVOPWjR_VQsiRxsUXOPjSaXbRbYZUOPVWj",
+  nodeNames: "⚠ Key Word String Bare ValueString Sigil CallOpen ValueComma RangeDots NestedOpen Or Minus Query OrExpression AndExpression Negation Group OpenParen CloseParen Term Colon TermValue ValueList Entry Item Range Call NestedQuery Search",
+  maxTerm: 36,
   skippedNodes: [0],
   repeatNodeCount: 3,
-  tokenData: "!Y~RVXYhYZh]^hpqhxyyyz!O![!]!T~mSw~XYhYZh]^hpqh~!OOd~~!TOe~~!YOg~",
+  tokenData: "!Y~RVXYhYZh]^hpqhxyyyz!O![!]!T~mSs~XYhYZh]^hpqh~!OOb~~!TOc~~!YOe~",
   tokenizers: [words, 0],
-  topRules: {"Query":[0,15]},
+  topRules: {"Query":[0,13]},
   tokenPrec: 0
 })

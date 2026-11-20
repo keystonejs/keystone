@@ -10,7 +10,7 @@
 @top Query { OrExpression }
 
 @external tokens words from "./tokens.ts" {
-  Key, Word, String, Bare, ValueString, PickOpen, ValuePickOpen, Sigil, CallOpen, ValueComma, RangeDots, NestedOpen, Or, Minus
+  Key, Word, String, Bare, ValueString, Sigil, CallOpen, ValueComma, RangeDots, NestedOpen, Or, Minus
 }
 
 @precedence { negation }
@@ -20,7 +20,7 @@
 OrExpression { AndExpression? (Or AndExpression?)* }
 AndExpression { element+ }
 // `-` is only produced directly before its target, or at the end of the input.
-Negation { Minus (!negation (Group | Term | Search | Picker))? }
+Negation { Minus (!negation (Group | Term | Search))? }
 Group { OpenParen OrExpression CloseParen }
 Search { Word | String }
 Term { Key Colon TermValue? }
@@ -32,16 +32,11 @@ Entry { Sigil (Item | Range)? | Call | Item | Range }
 // An operator written as a function of the value: `label:starts_with("Re")`.
 Call { CallOpen Item? CloseParen }
 Range { Item RangeDots Item? }
-// A relationship's value searches the related list; `key:(id:="…")` picks an item.
-Item { Bare | ValueString | ValuePicker }
-
-// `#(…)` is a query for picking one item, replaced by `id:="…"` once picked. It is
-// never a filter itself. As a value its `#(` touches the colon, like other values.
-Picker { PickOpen OrExpression CloseParen }
-ValuePicker[@name=Picker] { ValuePickOpen OrExpression CloseParen }
+// A relationship's value searches the related list; `key:(id:a1)` is an item.
+Item { Bare | ValueString }
 NestedQuery { NestedOpen OrExpression CloseParen }
 
-element { Negation | Group | Term | Search | Picker }
+element { Negation | Group | Term | Search }
 
 @tokens {
   space { $[ \t\n\r]+ }

@@ -86,14 +86,6 @@ export function queryHighlights(source: string, fields: ExpressionField[]): High
       case 'Or':
       case 'Minus':
         return push(node, 'keyword')
-      case 'PickOpen':
-      case 'ValuePickOpen':
-        // `#` is the keyword; its `(` is punctuation, like the `)` that closes it.
-        result.push(
-          { text: '#', start: node.from, end: node.from + 1, role: 'keyword' },
-          { text: '(', start: node.from + 1, end: node.to, role: 'punctuation' }
-        )
-        return
       case 'Word':
       case 'String':
         return push(node, 'search')

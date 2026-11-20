@@ -42,6 +42,7 @@ import {
   completionEdit,
   finishPicking,
   formatValue,
+  idPicking,
   pickToggle,
   prefixMatchesField,
   suggestionsForContext,
@@ -198,11 +199,11 @@ export function CodeMirrorEditor(props: {
       const selected = selectedCompletionIndex(view.state)
       // Select options toggle, and space finishes the filter.
       const toggling = options.some(option => checkedOptions.has(option))
-      const picking = !!resolveCursor(
+      const picking = !!idPicking(
         view.state.doc.toString(),
         view.state.selection.main.head,
         current.current.fields
-      ).picking
+      )
       // A hint with `swap` reserves the width of its other word too, so the
       // menu doesn't change size when the shortcut flips it.
       const swapped: { text: string; word: string; swap: string }[] = []
@@ -354,20 +355,17 @@ export function CodeMirrorEditor(props: {
       const editingSigil = !!cursor.entry?.sigil && cursor.cursor < cursor.entry.sigil.to
       const options: Option[] =
         cursor.date && cursor.kind === 'value' && !editingSigil ? [] : suggestionsForContext(cursor)
-      // Related items are suggested only when picking: in `#(…)`, or when an
-      // item pill is selected to replace it. Inside `#(…)` the query is the
-      // select's: filters above the results, the first result highlighted.
-      // Results toggle in and out of an `id:` list like select values, the
-      // picker staying for more (see pickToggle); Escape finishes.
-      const picking = cursor.picking
+      // Related items are suggested only when picking: typing in an `id:` value
+      // (see idPicking), or with an item pill selected to replace it. Results
+      // toggle in and out of the list like select values; Escape finishes.
+      const picking = selection.empty
+        ? idPicking(source, cursor.cursor, current.current.fields)
+        : undefined
       const related = picking
         ? {
             field: picking.field,
-            search: source
-              .slice(picking.from + 2, source[picking.to - 1] === ')' ? picking.to - 1 : picking.to)
-              .trim(),
-            edit: (id: string) =>
-              pickToggle(source, picking, cursor.cursor, id, current.current.fields),
+            search: picking.search,
+            edit: (id: string) => pickToggle(source, picking, id),
           }
         : cursor.reference
           ? {
@@ -382,7 +380,12 @@ export function CodeMirrorEditor(props: {
             }
           : undefined
       if (related) {
-        let items = await current.current.search(related.field, related.search).catch(() => null)
+        let items = await current.current.search(related.field, related.search).catch(() =>
+          // Filters around the term that don't compile yet don't narrow it.
+          picking && picking.search !== picking.query
+            ? current.current.search(related.field, picking.query).catch(() => null)
+            : null
+        )
         if (context.aborted) return null
         // While the picker's query is unfinished, keep the last results.
         if (picking) items = items ?? lastPickerItems
@@ -494,7 +497,7 @@ export function CodeMirrorEditor(props: {
       else if (cursor.required) desired = 0
       else if (
         (current.current.picker && !cursor.term && !cursor.owner) ||
-        (cursor.picking && !cursor.term)
+        idPicking(source, head, current.current.fields)
       )
         desired = firstItem >= 0 ? firstItem : null
       else if ((cursor.kind === 'element' || cursor.kind === 'key') && prefixMatchesField(cursor))
@@ -551,12 +554,15 @@ export function CodeMirrorEditor(props: {
       }
     }
 
-    // A pill turns back into its text while a selection overlaps it.
+    // A pill turns back into its text while a selection overlaps it, or the
+    // caret is in or at it (as when typing a search for an item).
+    const overlaps = (range: { from: number; to: number }, ref: { from: number; to: number }) =>
+      range.from === range.to
+        ? ref.from <= range.from && range.from <= ref.to
+        : range.from < ref.to && range.to > ref.from
     const selected = (view: EditorView) =>
       queryReferences(view.state.doc.toString(), current.current.fields)
-        .filter(ref =>
-          view.state.selection.ranges.some(range => range.from < ref.to && range.to > ref.from)
-        )
+        .filter(ref => view.state.selection.ranges.some(range => overlaps(range, ref)))
         .map(ref => ref.from)
         .join()
     const decorations = ViewPlugin.fromClass(
@@ -592,8 +598,7 @@ export function CodeMirrorEditor(props: {
           const ranges = pointerSelecting ? [] : view.state.selection.ranges
           const references = queryReferences(source, fields).filter(
             ref =>
-              labels.has(`${ref.listKey}:${ref.id}`) &&
-              !ranges.some(range => range.from < ref.to && range.to > ref.from)
+              labels.has(`${ref.listKey}:${ref.id}`) && !ranges.some(range => overlaps(range, ref))
           )
           const widgets = references.map(ref =>
             Decoration.replace({
@@ -888,14 +893,14 @@ export function CodeMirrorEditor(props: {
               {
                 key: 'Escape',
                 run: view => {
-                  // After picking items in `#(…)`, Escape finishes the list.
+                  // After picking items, Escape finishes the list.
                   const source = view.state.doc.toString()
-                  const { picking } = resolveCursor(
+                  const picking = idPicking(
                     source,
                     view.state.selection.main.head,
                     current.current.fields
                   )
-                  const finish = picking && finishPicking(source, picking, current.current.fields)
+                  const finish = picking && finishPicking(source, picking)
                   if (finish) {
                     closeCompletion(view)
                     view.dispatch({

@@ -48,10 +48,9 @@ it('reads quoted text without escapes, and #"…"# text containing quotes', () =
   expect(tree('label:#"say "hi""#')).toBe(value('ValueString'))
   expect(tree('label:##"a"#b"##')).toBe(value('ValueString'))
   expect(tree('#"say "hi""# jacket')).toBe('AndExpression(Search(String),Search(Word))')
-  // `#` only starts pickers; `#a1` is plain text.
+  // `#` alone is plain text.
   expect(tree('author:#a1')).toBe(value('Bare'))
   expect(tree('#a1')).toBe('AndExpression(Search(Word))')
-  expect(tree('author:#(jane)')).toContain('Picker')
 })
 
 it('parses value prefixes, lists, ranges and nested filters', () => {
@@ -143,28 +142,6 @@ it('highlights fields, operators, values and keywords', () => {
     'name:field',
     '::punctuation',
     'x:value',
-    '):punctuation',
-  ])
-})
-
-it('parses #( ) pickers as values and on their own', () => {
-  expect(tree('author:#(jane verified:true)')).toBe(
-    'AndExpression(Term(Key,Colon,TermValue(ValueList(Entry(Item(Picker(ValuePickOpen,OrExpression(AndExpression(Search(Word),Term(Key,Colon,TermValue(ValueList(Entry(Item(Bare))))))),CloseParen)))))))'
-  )
-  expect(tree('#(jane)')).toBe(
-    'AndExpression(Picker(PickOpen,OrExpression(AndExpression(Search(Word))),CloseParen))'
-  )
-})
-
-it('highlights the # of a picker as a keyword and its parentheses alike', () => {
-  const roles = queryHighlights('author:(#())', fields).map(token => `${token.text}:${token.role}`)
-  expect(roles).toEqual([
-    'author:field',
-    '::punctuation',
-    '(:punctuation',
-    '#:keyword',
-    '(:punctuation',
-    '):punctuation',
     '):punctuation',
   ])
 })

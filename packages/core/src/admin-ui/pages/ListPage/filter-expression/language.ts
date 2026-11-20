@@ -1,4 +1,5 @@
-import { documentContext, itemText, type CursorContext, type Range } from './cursor.ts'
+import type { SyntaxNode } from '@lezer/common'
+import { documentContext, itemText, type CursorContext, type TermInfo } from './cursor.ts'
 import { sigils } from './tokens.ts'
 import { quote, stringParts } from './strings.ts'
 import type { ExpressionField } from './types.ts'
@@ -94,10 +95,8 @@ export function prefixMatchesField(context: CursorContext) {
 export function suggestionsForContext(context: CursorContext): Suggestion[] {
   if (context.kind === 'string') return []
   if (context.kind === 'element' || context.kind === 'key') {
+    // Inside `key:(…)`: everything as at the top level (ID picks items).
     const options = fieldSuggestions(context)
-    // Inside `key:(…)`: everything as at the top level, plus picking one item.
-    if (context.kind === 'element' && context.owner && !context.prefix)
-      options.unshift(pickOption(context.cursor))
     // Right after a value: another value for the same field. A comma means "or";
     // for to-many relationships, a second term means "and" (has both).
     const previous = context.kind === 'element' ? context.previous : undefined
@@ -134,16 +133,16 @@ export function suggestionsForContext(context: CursorContext): Suggestion[] {
   return valueSuggestions(context)
 }
 
-// `#(…)` picks a specific item: inside, a query of the related list (as in the
-// relationship select) whose results replace the whole `#(…)` with `id:a1`.
+// As a relationship's value, picking specific items starts an `id:` value (see
+// idPicking) inside a nested filter: `author:(id:|)`.
 function pickOption(at: number): Suggestion {
   return {
     label: 'Pick a specific item…',
-    detail: '#()',
+    detail: '(id:)',
     from: at,
     to: at,
-    text: '#()',
-    caret: 2,
+    text: '(id:)',
+    caret: 4,
     next: true,
   }
 }
@@ -282,7 +281,8 @@ function valueSuggestions(context: CursorContext): Suggestion[] {
     }
   }
   if (!editingSigil && !enumerable && field.resolveNull && single) value('Is empty', 'null', 'null')
-  if (atStart && field.relationship) options.unshift(pickOption(context.cursor))
+  if (atStart && field.relationship && field.kind !== 'id')
+    options.unshift(pickOption(context.cursor))
   // Related items matching a filter, with the caret inside it. Left empty, the
   // filter matches any item: `tags:()` has any tags and `-tags:()` has none.
   if (termEmpty && field.fields && field.resolveNested) {
@@ -401,76 +401,93 @@ export function withTrailingSpace(source: string) {
   return endsInOpenString(source) ? source : source + ' '
 }
 
-// A `#(…)` picker is a set to tick, like select values: picking an item toggles
-// it in or out of an `id:` list, and the picker stays after the list for more:
-// `author:#(ja|)` → `author:(id:a1,#(ja|))`, then `author:(id:a1,a2,#(ja|))`.
-// Items already in the list are checked. Escape finishes (see finishPicking).
-export function pickToggle(
+// Picking items is typing in an `id:` value: the entry at the caret is a
+// search of the list, whose results are narrowed by the filters around the
+// term (the rest of `author:(…)`, or of the query), as in the relationship
+// select. Results are a set to tick, like select values: Enter toggles one in or
+// out of the list, which then ends in `,` ready for the next search:
+// `author:(verified:true id:ja|)` → `author:(verified:true id:a1,|)`.
+export type IdPicking = {
+  // The id field: its relationship is the list searched.
+  field: ExpressionField
+  term: TermInfo
+  // The entry being typed, the search.
+  query: string
+  // The items already picked.
+  picked: SyntaxNode[]
+  // What the results match: the filters around the term, and the query.
+  search: string
+}
+
+export function idPicking(
   source: string,
-  picking: Range,
   cursor: number,
-  id: string,
   fields: ExpressionField[]
-) {
-  const closed = source[picking.to - 1] === ')'
-  const picker = source.slice(picking.from, picking.to) + (closed ? '' : ')')
-  // The caret keeps its place in the picker's query.
-  const offset = cursor - picking.from
-  const term = pickerList(source, picking, fields)
-  if (term) {
-    const others = term.items.filter(item => item.from !== picking.from)
-    const entries = others.map(item => source.slice(item.from, item.to))
-    const index = others.findIndex(item => itemText(source, item) === id)
-    if (index >= 0) entries.splice(index, 1)
-    else entries.push(formatValue(id))
-    const from = term.colon!.to
-    const before = entries.length ? entries.join(',') + ',' : ''
-    return {
-      from,
-      to: term.value!.to,
-      text: before + picker,
-      caret: before.length + offset,
-      checked: index >= 0,
-    }
-  }
-  // The first item starts the list: a relationship's as a nested filter.
-  const owner = documentContext(source, fields).terms.find(
-    term => !term.nested && term.items.some(item => item.from === picking.from)
-  )
-  const head = owner ? `(id:${formatValue(id)},` : `id:${formatValue(id)},`
+): IdPicking | undefined {
+  const document = documentContext(source, fields)
+  const term = document.terms
+    .filter(
+      term =>
+        term.field?.kind === 'id' &&
+        !term.nested &&
+        !!term.colon &&
+        term.colon.to <= cursor &&
+        cursor <= term.to
+    )
+    .sort((a, b) => a.to - a.from - (b.to - b.from))[0]
+  if (!term) return
+  const entry = term.entries.find(entry => entry.from <= cursor && cursor <= entry.to)
+  if (entry?.sigil || entry?.range) return
+  const item = entry?.items[0]
+  const query = item ? itemText(source, item) : ''
+  const scope = document.scopes
+    .filter(scope => scope.from <= term.from && term.to <= scope.to)
+    .sort((a, b) => a.to - a.from - (b.to - b.from))[0]
+  const from = term.node.parent?.name === 'Negation' ? term.node.parent.from : term.from
+  const around = (
+    source.slice(scope?.from ?? 0, from) +
+    ' ' +
+    source.slice(term.to, scope?.to ?? source.length)
+  ).trim()
   return {
-    from: picking.from,
-    to: picking.to,
-    text: head + picker + (owner ? ')' : ''),
-    caret: head.length + offset,
-    checked: false,
+    field: term.field!,
+    term,
+    query,
+    picked: term.items.filter(other => other !== item),
+    search: `${around} ${query}`.trim(),
   }
 }
 
-// The `id:` list a picker is the last value of, if it is one.
-function pickerList(source: string, picking: Range, fields: ExpressionField[]) {
-  return documentContext(source, fields).terms.find(
-    term =>
-      term.field?.kind === 'id' &&
-      !term.nested &&
-      term.items.some(item => item.from === picking.from)
-  )
+// Toggles an item in or out of the list, replacing the search typed for it.
+export function pickToggle(source: string, picking: IdPicking, id: string) {
+  const { term, picked } = picking
+  const entries = picked.map(item => source.slice(item.from, item.to))
+  const index = picked.findIndex(item => itemText(source, item) === id)
+  if (index >= 0) entries.splice(index, 1)
+  else entries.push(formatValue(id))
+  const text = entries.length ? entries.join(',') + ',' : ''
+  return {
+    from: term.colon!.to,
+    to: term.value?.to ?? term.colon!.to,
+    text,
+    caret: text.length,
+    checked: index >= 0,
+  }
 }
 
-// Escape after picking some items: the picker goes, leaving the list, and the
-// caret moves on past it (and the relationship filter it is in), ready for the
-// next filter: `author:(id:a1,#(ja|))` → `author:(id:a1) |`.
-export function finishPicking(source: string, picking: Range, fields: ExpressionField[]) {
-  const term = pickerList(source, picking, fields)
-  const others = term?.items.filter(item => item.from !== picking.from) ?? []
-  if (!term || !others.length) return
-  const from = others[others.length - 1].to
-  const rest = source.slice(picking.to)
+// Finishing (Escape, or space with nothing typed): the trailing `,` and any
+// search go, and the caret moves on past the term (and the relationship filter
+// it is in), ready for the next filter: `author:(id:a1,|)` → `author:(id:a1) |`.
+export function finishPicking(source: string, picking: IdPicking) {
+  const { term, picked } = picking
+  if (!picked.length) return
+  const from = picked[picked.length - 1].to
+  const rest = source.slice(term.to)
   const closing = /^\)*/.exec(rest)![0]
   const space = rest.slice(closing.length).startsWith(' ') ? '' : ' '
   return {
     from,
-    to: picking.to + closing.length,
+    to: term.to + closing.length,
     insert: closing + space,
     anchor: from + closing.length + 1,
   }

@@ -67,8 +67,9 @@ function searchField(list: ListMeta, lists: Record<string, ListMeta>): Expressio
   }
 }
 
-// `id:a1`: an item of this list, shown as a pill. `#(…)` picks one and writes
-// it; several are a list, `id:a1,a2` (in). Ids are quoted when they need it.
+// `id:a1`: an item of this list, shown as a pill; several are a list, `id:a1,a2`
+// (in). Ids are quoted when they need it. Typing in the value searches the list
+// to pick items (see idPicking in language.ts).
 function idField(list: ListMeta): ExpressionField {
   const intIds = (list.fields.id.fieldMeta as { type?: string } | null)?.type === 'Int'
   const id = (value: string) => (intIds ? Number(value) : value)
