@@ -26,6 +26,7 @@ import {
 import { limitsExceededError, userInputError } from '../graphql-errors.ts'
 import type { InitialisedList } from '../initialise-lists.ts'
 import { getDBFieldKeyForFieldOnMultiField } from '../utils.ts'
+import { getFindOneAccess } from './find-one-batch.ts'
 import { selectFromInfoForList } from './select.ts'
 import { addSelection } from '../../../types/item-selection.ts'
 
@@ -123,18 +124,20 @@ export async function findOne(
   context: KeystoneContext,
   info: GraphQLResolveInfo
 ) {
-  const accessFilters = await getQueryOperationAndFilterAccess(list, context, 'one')
-  if (accessFilters === false) return null
+  const { filter, getFieldBatch } = await getFindOneAccess(context, list)
+  if (filter === false) return null
 
-  // validate and resolve the input filter
-  const resolvedWhere = await resolveUniqueWhereWithAccess(args.where, list, context)
-
-  // apply access control
-  const filter = accessControlledFilter(resolvedWhere, accessFilters)
-  const result = await context.prisma[list.listKey].findFirst({
-    where: filter,
-    select: selectForQuery(list, selectFromInfoForList(list, info)),
-  })
+  const batch = getFieldBatch?.(args.where)
+  const select = selectForQuery(list, selectFromInfoForList(list, info))
+  const result = await (batch
+    ? batch(args.where, select)
+    : context.prisma[list.listKey].findFirst({
+        where: accessControlledFilter(
+          await resolveUniqueWhereWithAccess(args.where, list, context),
+          filter
+        ),
+        select,
+      }))
 
   if (list.cacheHint) {
     maybeCacheControlFromInfo(info)?.setCacheHint(

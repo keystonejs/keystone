@@ -128,6 +128,10 @@ These database types are powered by their corresponding Prisma database provider
 - `prismaSchemaPath` (default: `schema.prisma`): The path where Keystone writes its generated Prisma schema.
 - `extendPrismaClient`: A function that receives the generated Prisma Client instance and returns a client extended with custom functionality.
 - `extendPrismaSchema`: A function that receives the generated Prisma schema and returns a customised schema.
+- `batch.one` (default: `false`): Concurrent GraphQL single-item queries and `context.db.<List>.findOne` calls on the same context and list can batch lookups on some unique fields.
+  Batching requires binary equality on the text columns otherwise the correct results won't be returned.
+  **MySQL's default case-insensitive collation is unsafe for batching.**
+  Each list can override this setting with its own `db.batch.one`.
 - `requireItemSelection` (default: `false`): Require that all functions that accept an `item` use `selectItem`, `g.itemField` or `g.fieldTypeOutput` so that Keystone only has to fetch the particular columns required by a query rather than all columns
 - `onConnect`: which takes a [`KeystoneContext`](../context/overview) object, and lets perform any actions you might need at startup, such as data seeding
 - `idField` (default: `{ kind: "cuid" }`): The kind of id field to use, it can be one of: `cuid`, `uuid`, `nanoid`, `ulid`, or `autoincrement`.
