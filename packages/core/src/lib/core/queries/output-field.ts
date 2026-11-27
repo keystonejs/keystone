@@ -31,6 +31,29 @@ const scheduleBatch: (callback: () => void) => void =
           setTimeout(callback)
         }
 
+// GraphQL shares its fragment map within one execution and its field nodes across
+// items resolving the same selection. Release those results together for to-one batching.
+const waitForRelatedResults = weakMemoize((_context: KeystoneContext) =>
+  weakMemoize((_fragments: GraphQLResolveInfo['fragments']) =>
+    weakMemoize((_fieldNodes: GraphQLResolveInfo['fieldNodes']) => {
+      let batch: { pending: Promise<unknown>[]; settled: Promise<unknown> } | undefined
+      return (result: Promise<BaseItem[]>) => {
+        if (!batch) {
+          const pending: Promise<unknown>[] = []
+          const settled = new Promise<void>(scheduleBatch).then(() => {
+            batch = undefined
+            return Promise.all(pending)
+          })
+          batch = { pending, settled }
+        }
+        // Handle rejections immediately while keeping the original result for this field.
+        batch.pending.push(result.catch(() => {}))
+        return batch.settled.then(() => result)
+      }
+    })
+  )
+)
+
 function getRelationVal(
   dbField: ResolvedRelationDBField,
   id: IdType,
@@ -47,10 +70,10 @@ function getRelationVal(
       [dbField.field]: oppositeDbField.mode === 'many' ? { some: { id } } : { id },
     }
     return {
-      findMany: async (
-        args: FindManyArgsValue,
-        select?: Readonly<Record<string, true | undefined>>
-      ) => queries.findMany(args, foreignList, context, info, select, relationFilter),
+      findMany: (args: FindManyArgsValue, select?: Readonly<Record<string, true | undefined>>) =>
+        waitForRelatedResults(context)(info.fragments)(info.fieldNodes)(
+          queries.findMany(args, foreignList, context, info, select, relationFilter)
+        ),
       count: async ({ where }: { where: Record<string, unknown> }) =>
         queries.count({ where }, foreignList, context, info, relationFilter),
     }
