@@ -59,8 +59,12 @@ export function RelationshipSelect({
       }
 }) {
   const { lists } = useKeystone()
+  // Items are chosen from the results, never typed as ids, so ID isn't offered.
   const fields = useMemo(
-    () => getExpressionFields({ ...list, initialSearchFields: searchFields }, lists),
+    () =>
+      getExpressionFields({ ...list, initialSearchFields: searchFields }, lists).filter(
+        field => field.kind !== 'id'
+      ),
     [list, searchFields, lists]
   )
   const [query, setQuery] = useState('')

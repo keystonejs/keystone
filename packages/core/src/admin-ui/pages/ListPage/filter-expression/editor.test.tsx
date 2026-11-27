@@ -571,4 +571,12 @@ it('lists filters for narrowing the picker results first, with the first result 
   await editor.press('Enter')
   expect(onPick).toHaveBeenCalledWith(authors[0])
   expect(editor.snapshot().content).toBe('|')
+  // Choosing one is done: the menu stays closed until the next typing.
+  await vi.waitFor(() => expect(completionStatus(editor.view.state)).toBe(null))
+  await new Promise(resolve => setTimeout(resolve, 100))
+  expect(editor.view.dom.querySelector('.cm-tooltip-autocomplete')).toBe(null)
+  await editor.type('e')
+  await vi.waitFor(() =>
+    expect(editor.view.dom.querySelector('.cm-tooltip-autocomplete')).not.toBe(null)
+  )
 })

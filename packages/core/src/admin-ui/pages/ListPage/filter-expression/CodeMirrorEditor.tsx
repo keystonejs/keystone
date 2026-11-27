@@ -446,6 +446,12 @@ export function CodeMirrorEditor(props: {
             })
             picker.onPick(item)
             if (many) startCompletion(view)
+            else {
+              // Choosing one is done: the menu stays closed (the edit above
+              // would otherwise reopen it) until the next typing or click.
+              completionDismissed = true
+              closeCompletion(view)
+            }
           },
         }
         if (many) checkedOptions.set(completion, picker.selected?.includes(item.id) ?? false)
