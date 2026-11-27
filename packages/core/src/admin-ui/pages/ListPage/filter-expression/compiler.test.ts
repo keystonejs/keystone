@@ -161,9 +161,6 @@ it('checks function operators by name when compiling', () => {
 it('explains unfinished and unsupported terms', () => {
   expect(error('status:')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })
   expect(error('status: draft')).toEqual({ message: 'Enter a value for Status.', at: 'status:' })
-  expect(error('status:draft,')).toMatchObject({
-    message: 'Add a value after the comma, or remove it.',
-  })
   expect(error('status:a,,b')).toMatchObject({ message: 'Remove the extra comma.' })
   expect(error('count:1..')).toMatchObject({ message: 'Add the end of the range after ..' })
   expect(error('label:>3')).toEqual({ message: "Label can't be compared with >.", at: '>' })
@@ -213,11 +210,12 @@ it('takes quoted empty text literally', () => {
   expect(error('label:=')).toMatchObject({ message: 'Enter a value after =.' })
 })
 
-it('never applies an id: list still being picked', () => {
-  // Picking leaves the list ending in a comma, ready for the next search.
-  expect(error('author:(id:a1,)')).toMatchObject({
-    message: 'Add a value after the comma, or remove it.',
-  })
+it('permits a trailing comma in a list', () => {
+  expect(compile('status:draft,')).toEqual(compile('status:draft'))
+  expect(compile('status:draft,published,')).toEqual(compile('status:draft,published'))
+  // So an id: list still being picked applies as it is.
+  expect(compile('author:(id:a1,)')).toEqual({ author: { id: { equals: 'a1' } } })
+  expect(error('status:a,,')).toMatchObject({ message: 'Remove the extra comma.' })
 })
 
 it('reads a comma as "or, on this field", with a prefix or range per value', () => {

@@ -119,8 +119,7 @@ export function compileNode(source: string, root: SyntaxNode, fields: Expression
     const list = value.getChild('ValueList')
     const entries = list?.getChildren('Entry') ?? []
     if (!list || !entries.length) return fail(`Enter a value for ${field.label}.`, value)
-    if (list.lastChild?.name === 'ValueComma')
-      fail('Add a value after the comma, or remove it.', list.lastChild)
+    // A trailing comma is allowed (`status:draft,`), as while picking more.
     for (const comma of list.getChildren('ValueComma'))
       if (comma.nextSibling?.name === 'ValueComma') fail('Remove the extra comma.', comma)
 
