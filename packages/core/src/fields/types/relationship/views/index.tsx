@@ -26,6 +26,7 @@ import {
   buildQueryForRelationshipFieldWithForeignField,
   ContextualActions,
 } from './ContextualActions.tsx'
+import { RelationshipSelect } from './RelationshipSelect.tsx'
 import { RelationshipTable } from './RelationshipTable.tsx'
 import type { RelationshipController, RelationshipValue } from './types.ts'
 
@@ -70,49 +71,36 @@ export function Field(props: FieldProps<typeof controller>) {
     <Fragment>
       <VStack gap="medium">
         <ContextualActions onAdd={() => setDialogOpen(true)} {...props}>
-          {value.kind === 'many' ? (
-            <ComboboxMany
-              autoFocus={autoFocus}
-              label={field.label}
-              description={description}
-              forceValidation={forceValidation}
-              isReadOnly={isReadOnly}
-              isRequired={isRequired}
-              list={foreignList}
-              labelField={field.refLabelField}
-              searchFields={field.refSearchFields}
-              filter={field.selectFilter}
-              sort={field.selectSort}
-              state={{
-                kind: 'many',
-                value: value.value,
-                onChange(newItems) {
-                  onChange?.({ ...value, value: newItems })
-                },
-              }}
-            />
-          ) : (
-            <ComboboxSingle
-              autoFocus={autoFocus}
-              label={field.label}
-              description={description}
-              forceValidation={forceValidation}
-              isReadOnly={isReadOnly}
-              isRequired={isRequired}
-              list={foreignList}
-              labelField={field.refLabelField}
-              searchFields={field.refSearchFields}
-              filter={field.selectFilter}
-              sort={field.selectSort}
-              state={{
-                kind: 'one',
-                value: value.value,
-                onChange(newItem) {
-                  onChange?.({ ...value, value: newItem })
-                },
-              }}
-            />
-          )}
+          <RelationshipSelect
+            autoFocus={autoFocus}
+            label={field.label}
+            description={description}
+            forceValidation={forceValidation}
+            isReadOnly={isReadOnly}
+            isRequired={isRequired}
+            list={foreignList}
+            labelField={field.refLabelField}
+            searchFields={field.refSearchFields}
+            filter={field.selectFilter}
+            sort={field.selectSort}
+            state={
+              value.kind === 'many'
+                ? {
+                    kind: 'many',
+                    value: value.value,
+                    onChange(newItems: RelationshipValue[]) {
+                      onChange?.({ ...value, value: newItems })
+                    },
+                  }
+                : {
+                    kind: 'one',
+                    value: value.value,
+                    onChange(newItem: RelationshipValue | null) {
+                      onChange?.({ ...value, value: newItem })
+                    },
+                  }
+            }
+          />
         </ContextualActions>
 
         {value.kind === 'many' && (

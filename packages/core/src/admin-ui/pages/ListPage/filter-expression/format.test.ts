@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ChangeSet, Text } from '@codemirror/state'
-import { hoistSearchText, lineBreakEdits, whitespaceEdits } from './format.ts'
+import { hoistSearchText, lineBreakEdits, whitespaceEdits, withoutSearchText } from './format.ts'
 
 function format(source: string, cursor?: number) {
   return ChangeSet.of(whitespaceEdits(source, cursor), source.length)
@@ -36,4 +36,13 @@ it('breaks lines only between top-level elements', () => {
     { from: source.indexOf(' label'), to: source.indexOf('label'), insert: '\n' },
   ])
   expect(lineBreakEdits(source, 200, text => text.length)).toEqual([])
+})
+
+it('drops the search words and keeps the filters, for the next pick', () => {
+  expect(withoutSearchText('verified:true jane')).toBe('verified:true ')
+  expect(withoutSearchText('jane -cheap "a b" status:draft -done:true')).toBe(
+    'status:draft -done:true '
+  )
+  expect(withoutSearchText('jane')).toBe('')
+  expect(withoutSearchText('a:1 OR jane')).toBe('')
 })

@@ -39,7 +39,7 @@ Completions step through a filter: choosing a field inserts `key:`, then values 
 
 The list page applies valid queries on Enter and on blur. Only `q` is read from URLs and saved list state. Configured initial filters are converted with the JSON paste adapter; an unrepresentable one raises an error.
 
-Relationship fields on the edit page reuse the editor as a query over the related list: words search it, filters narrow it, and the results are listed first with the first highlighted, so Enter picks it. To-one fields look like a select showing the current item (with ↗ and clear); opening one shows the query in a popover. To-many fields show the selected items as chips followed by the query; picking adds a chip and clears the query. The relationship's select filter is applied without appearing in the query.
+Relationship fields on the edit page (`RelationshipSelect`) reuse the editor as a query over the related list, in its picker mode: words search it, filters narrow it, and the results are listed after the filter suggestions with the first highlighted, so Enter picks it. The chosen items are the field's value, never text in the query: to-one fields show the current item (with a link and clear) above the input, and to-many fields keep their chips below. For to-many, results are a set to tick like select values: chosen ones are checked, Enter adds or removes one, and its search words go while the filters stay, to narrow the next (`verified:true jane` → `verified:true |`). For to-one, picking replaces the item and clears the query. The relationship's select filter is applied without appearing in the query. The editor's frame uses keystar's text field styles, focus ring included.
 
 ## Tests
 

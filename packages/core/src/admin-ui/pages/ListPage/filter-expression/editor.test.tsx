@@ -522,6 +522,42 @@ it('reports date values to the picker and writes its choice', async () => {
   expect(editor.snapshot().content).toBe('finishBy:today-6d..today |')
 })
 
+it('toggles several picker results, keeping the filters that narrow them', async () => {
+  const onPick = vi.fn()
+  const editor = await makeEditor('status:draft ja|', fields, {
+    picker: { items: authors, selection: 'many', selected: ['author-2'], onPick },
+  })
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    status:draft ja|
+
+    [x]   Jane Austen   author-1
+    [ ] ✓ Emily Brontë  author-2
+  `)
+  await editor.press('Enter')
+  expect(onPick).toHaveBeenCalledWith(authors[0])
+  // The search words go and the filters stay; the picked item stays highlighted.
+  expect(editor.snapshot().content).toBe('status:draft |')
+  await editor.update({
+    picker: { items: authors, selection: 'many', selected: ['author-2', 'author-1'], onPick },
+  })
+  expect(editor.snapshot()).toMatchInlineSnapshot(`
+    status:draft |
+
+    [ ] Or another value          ,
+    [ ] Label                label:
+    [ ] Status              status:
+    [ ] Count                count:
+    [ ] Done                  done:
+    [ ] Finish by         finishBy:
+    [ ] Author            author:()
+    [ ] Tags                tags:()
+    [ ] ID                      id:
+    [ ] Match either             OR
+    [x] ✓ Jane Austen      author-1
+    [ ] ✓ Emily Brontë     author-2
+  `)
+})
+
 it('lists filters for narrowing the picker results first, with the first result highlighted', async () => {
   const onPick = vi.fn()
   const editor = await makeEditor('sta|', fields, { picker: { items: authors, onPick } })

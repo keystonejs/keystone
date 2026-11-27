@@ -34,9 +34,9 @@ import {
 } from '@codemirror/autocomplete'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { tokenSchema } from '@keystar/ui/style'
+import { tokenSchema, transition } from '@keystar/ui/style'
 import { filterLanguage, rememberSyntax } from './syntax.ts'
-import { hoistSearchText, lineBreakEdits, whitespaceEdits } from './format.ts'
+import { hoistSearchText, lineBreakEdits, whitespaceEdits, withoutSearchText } from './format.ts'
 import { itemText, resolveCursor, type DateContext } from './cursor.ts'
 import {
   completionEdit,
@@ -146,6 +146,8 @@ export function CodeMirrorEditor(props: {
   picker?: {
     items: RelatedItem[]
     selection?: 'one' | 'many'
+    // Ids already chosen: with selection 'many', results are a set to tick.
+    selected?: string[]
     onPick(item: RelatedItem): void
     onLoadMore?: () => void
   }
@@ -215,7 +217,7 @@ export function CodeMirrorEditor(props: {
             : '↵ choose',
         '↑↓ move',
         // Select values finish with space; picked items with Escape.
-        ...(toggling && !picking ? ['space done'] : []),
+        ...(toggling && !picking && !current.current.picker ? ['space done'] : []),
       ]
       const shiftExcludes = options.some(option => negativeLabels.has(option))
       if (shiftExcludes) hints.push('⇧ exclude')
@@ -425,19 +427,28 @@ export function CodeMirrorEditor(props: {
     // result is highlighted, so Enter picks it.
     function pickerResult(from: number, syntax: Completion[]): CompletionResult {
       const picker = current.current.picker!
+      // With several to choose, results toggle like select values: Enter adds
+      // or removes one, the search words that found it go (the filters stay, to
+      // narrow the next), and the menu stays open. Choosing one clears the query.
+      const many = picker.selection === 'many'
       const items: Completion[] = picker.items.map(item => {
         const completion: Completion = {
           label: item.label,
           detail: item.id,
           section: syntax.length ? { name: 'Results', rank: 1 } : undefined,
           apply(view: EditorView) {
+            const next = many ? withoutSearchText(view.state.doc.toString()) : ''
+            toggled = many ? { source: next, label: item.label } : undefined
             view.dispatch({
-              changes: { from: 0, to: view.state.doc.length, insert: '' },
-              userEvent: 'input.complete',
+              changes: { from: 0, to: view.state.doc.length, insert: next },
+              selection: { anchor: next.length },
+              userEvent: many ? 'input.type' : 'input.complete',
             })
             picker.onPick(item)
+            if (many) startCompletion(view)
           },
         }
+        if (many) checkedOptions.set(completion, picker.selected?.includes(item.id) ?? false)
         itemOptions.add(completion)
         return completion
       })
@@ -1106,26 +1117,37 @@ export function CodeMirrorEditor(props: {
             }
           }),
           EditorView.theme({
+            // The frame matches keystar's text fields: border, hover, and the
+            // focus ring (the focused border colour plus a 1px ring, no outline).
             '&': {
-              minHeight: '36px',
+              minHeight: tokenSchema.size.element.regular,
               maxHeight: '120px',
-              fontSize: '14px',
+              fontSize: tokenSchema.typography.text.regular.size,
               color: tokenSchema.color.foreground.neutral,
-              backgroundColor: tokenSchema.color.background.surface,
-              border: `1px solid ${tokenSchema.color.border.neutral}`,
-              borderRadius: '6px',
+              backgroundColor: tokenSchema.color.background.canvas,
+              border: `${tokenSchema.size.border.regular} solid ${tokenSchema.color.alias.borderIdle}`,
+              borderRadius: tokenSchema.size.radius.regular,
+              transition: transition(['border-color', 'box-shadow']),
             },
+            '&:hover': { borderColor: tokenSchema.color.alias.borderHovered },
             '&.cm-focused': {
-              outline: `2px solid ${tokenSchema.color.border.accent}`,
-              outlineOffset: '1px',
+              outline: 'none',
+              borderColor: tokenSchema.color.alias.borderFocused,
+              boxShadow: `0 0 0 1px ${tokenSchema.color.alias.borderFocused}`,
+            },
+            '&:has(.cm-content[aria-disabled="true"])': {
+              backgroundColor: tokenSchema.color.alias.backgroundDisabled,
+              borderColor: 'transparent',
+              color: tokenSchema.color.alias.foregroundDisabled,
             },
             '.cm-content': {
               fontFamily: tokenSchema.typography.fontFamily.base,
-              padding: '6px 0',
+              paddingBlock: tokenSchema.size.space.small,
               minHeight: '22px',
               caretColor: tokenSchema.color.foreground.neutral,
             },
-            '.cm-line': { padding: '0 12px' },
+            '.cm-line': { paddingInline: tokenSchema.size.space.medium },
+            '.cm-placeholder': { color: tokenSchema.color.foreground.neutralTertiary },
             '.cm-scroller': { overflow: 'auto', lineHeight: '22px' },
             // Section headings as in keystar's menus.
             '.cm-completion-section, completion-section': {
@@ -1317,7 +1339,7 @@ export function CodeMirrorEditor(props: {
   useEffect(() => {
     const view = props.editorRef.current
     if (view && props.picker) view.dispatch({ effects: refreshItems.of(null) })
-  }, [props.picker?.items, props.editorRef])
+  }, [props.picker?.items, props.picker?.selected, props.editorRef])
   return <div ref={host} />
 }
 

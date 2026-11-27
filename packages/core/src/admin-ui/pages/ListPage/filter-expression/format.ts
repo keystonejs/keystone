@@ -104,3 +104,19 @@ export function hoistSearchText(source: string): string {
   }
   return result + source.slice(position)
 }
+
+// The query without its search words (excluded ones too), keeping its filters:
+// picking an item in the relationship select clears the search it was found
+// by, so the filters still narrow the next pick. With OR at the top level,
+// everything goes.
+export function withoutSearchText(source: string): string {
+  const or = syntaxTree(source).topNode.getChild('OrExpression')
+  const ands = or?.getChildren('AndExpression') ?? []
+  if (!or || ands.length !== 1 || or.getChild('Or')) return ''
+  const isSearch = (node: SyntaxNode) =>
+    node.name === 'Search' || (node.name === 'Negation' && node.getChild('Search') !== null)
+  const kept = children(ands[0])
+    .filter(element => !isSearch(element))
+    .map(element => source.slice(element.from, element.to))
+  return kept.length ? kept.join(' ') + ' ' : ''
+}
