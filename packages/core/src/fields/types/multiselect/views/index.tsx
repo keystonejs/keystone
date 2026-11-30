@@ -29,32 +29,38 @@ function SelectModeField(props: FieldProps<typeof controller>) {
 
   return (
     <VStack gap="regular">
-      <Combobox
-        label={field.label}
-        description={field.description}
-        isReadOnly={onChange === undefined}
-        items={filteredItems}
-        loadingState="idle"
-        onInputChange={setFilterText}
-        inputValue={filterText}
-        // selectedKey={null}
-        onSelectionChange={key => {
-          if (key == null) return
-          onChange?.([...value, field.valuesToOptionsWithStringValues[key]])
-        }}
-        width="auto"
-      >
-        {item => <Item key={item.value}>{item.label}</Item>}
-      </Combobox>
+      {onChange && (
+        <Combobox
+          label={field.label}
+          description={field.description}
+          items={filteredItems}
+          loadingState="idle"
+          onInputChange={setFilterText}
+          inputValue={filterText}
+          // selectedKey={null}
+          onSelectionChange={key => {
+            if (key == null) return
+            onChange([...value, field.valuesToOptionsWithStringValues[key]])
+          }}
+          width="auto"
+        >
+          {item => <Item key={item.value}>{item.label}</Item>}
+        </Combobox>
+      )}
 
       <TagGroup
-        aria-label={`${field.label} selected items`}
+        label={onChange ? undefined : field.label}
+        description={onChange ? undefined : field.description}
+        aria-label={onChange ? `${field.label} selected items` : undefined}
         items={value}
         maxRows={2}
-        onRemove={keys => {
-          const key = keys.values().next().value
-          onChange?.(value.filter(x => x.value !== key))
-        }}
+        onRemove={
+          onChange &&
+          (keys => {
+            const key = keys.values().next().value
+            onChange(value.filter(x => x.value !== key))
+          })
+        }
         renderEmptyState={() => (
           <Text color="neutralSecondary" size="small">
             No items…
@@ -73,7 +79,7 @@ function CheckboxesModeField(props: FieldProps<typeof controller>) {
     <CheckboxGroup
       label={field.label}
       description={field.description}
-      isReadOnly={onChange === undefined}
+      isDisabled={onChange === undefined}
       value={value.map(x => x.value)}
       onChange={keys => {
         onChange?.(keys.map(key => field.valuesToOptionsWithStringValues[key]))
