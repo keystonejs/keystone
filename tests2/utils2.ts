@@ -163,7 +163,7 @@ export function makeFieldEntry({
 export function allowFilter() {
   return {
     id: {
-      not: null,
+      notIn: [],
     },
   }
 }
