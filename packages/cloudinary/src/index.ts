@@ -45,7 +45,10 @@ type CloudinaryImageFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonF
     apiSecret: string
     folder?: string
   }
-  db?: { map?: string }
+  db?: {
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
+    map?: string
+  }
 }
 
 const CloudinaryImageFormat = g.inputObject({

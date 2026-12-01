@@ -33,6 +33,10 @@ If you set `graphql.path`, use that same path for the upload middleware.
 This example allows up to 10 files per request, with a maximum size of 10 MiB per file.
 You can also configure `maxFieldSize` to limit the size of each non-file multipart field, such as the GraphQL operations payload.
 
+## Storage interface
+
+{% api symbol="@keystone-6/core/types#StorageStrategy" /%}
+
 ## Storage with Amazon S3
 
 Image and file fields accept a `storage` object that can define the functions for how assets will be uploaded, deleted and linked when interacting with Keystone's GraphQL API.

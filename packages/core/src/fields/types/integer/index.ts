@@ -15,15 +15,25 @@ export type IntegerFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFi
   ListTypeInfo,
   SimpleFieldTypeInfo<'Int'>
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
+  /** `autoincrement` lets the database generate the value. */
   defaultValue?: number | null | { kind: 'autoincrement' }
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
+    /** @default `-2147483648` */
     min?: number
+    /** @default `2147483647` */
     max?: number
   }
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }

@@ -10,21 +10,9 @@ The return values of this API are **internal item** objects, which are suitable 
 This API executes the [`access control`](../guides/auth-and-access-control) rules and [`hooks`](../config/hooks) defined in your system.
 To bypass these, you can directly use the Prisma Client at [`context.prisma`](../context/overview#database-access).
 
-For each list in your system the following API is available at `context.db.<listName>`.
+Each list exposes this API at `context.db.<listName>`.
 
-```
-{
-  findOne({ where: { id }, select }),
-  findMany({ where, take, skip, orderBy, select }),
-  count({ where }),
-  createOne({ data, select }),
-  createMany({ data, select }),
-  updateOne({ where, data, select }),
-  updateMany({ data, select }),
-  deleteOne({ where, select }),
-  deleteMany({ where, select }),
-}
-```
+{% api symbol="@keystone-6/core/types/context#DbAPI" /%}
 
 The arguments to these functions approximate their equivalent [GraphQL APIs](../graphql/overview).
 

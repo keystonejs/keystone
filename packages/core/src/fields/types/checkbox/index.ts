@@ -16,8 +16,10 @@ export type CheckboxFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonF
   ListTypeInfo,
   SimpleFieldTypeInfo<'Boolean'>
 > & {
+  /** @default false */
   defaultValue?: boolean
   db?: {
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }

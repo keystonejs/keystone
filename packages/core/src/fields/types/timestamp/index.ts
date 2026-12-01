@@ -15,15 +15,26 @@ export type TimestampFieldConfig<ListTypeInfo extends BaseListTypeInfo> = Common
   ListTypeInfo,
   SimpleFieldTypeInfo<'DateTime' | 'String'> // TODO: make more exact
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
   }
+  /** Strings must be ISO 8601 date-times. */
   defaultValue?: string | { kind: 'now' }
   db?: {
-    // this is @updatedAt in Prisma
+    /**
+     * Adds Prisma’s `@updatedAt` attribute. Prisma Client sets the current time on writes when no explicit value is provided. Direct database writes bypass this behavior.
+     * @default false
+     */
     updatedAt?: boolean
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }

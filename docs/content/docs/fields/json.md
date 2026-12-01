@@ -6,9 +6,9 @@ description: "A reference of Keystone's json field type, configuration and optio
 A `json` field represents a JSON blob.
 Currently the `json` field is non-orderable and non-filterable.
 
-- `defaultValue` (default: `null`): Can be set to any JSON value.
-  This value will be used for the field when creating items if no explicit value is set.
-- `db.map`: Adds a [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map) attribute to this field which changes the column name in the database
+{% api symbol="@keystone-6/core/fields#json" /%}
+
+{% api symbol="@keystone-6/core/fields#JsonFieldConfig" /%}
 
 ```typescript
 import { config, list } from '@keystone-6/core';

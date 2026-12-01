@@ -5,11 +5,11 @@ type AuthenticatedItemId = string | number | undefined
 export type AuthConfig<ListTypeInfo extends BaseListTypeInfo> = {
   /** The key of the list to authenticate users with */
   listKey: ListTypeInfo['key']
-  /** The key of the field the identity is stored in, must be text-ish */
+  /** Key of the uniquely indexed field that stores the user identity. */
   identityField: ListTypeInfo['fields']
-  /** The key of the password field used to authenticate users */
+  /** Key of the `password()` field used to verify credentials. */
   passwordField: ListTypeInfo['fields']
-  /** How Keystone Auth should start and end sessions */
+  /** Use `jwtSessions()`, `storedSessions()`, or a custom strategy. */
   sessionStrategy: {
     start: (args: {
       context: KeystoneContext<ListTypeInfo['all']>
@@ -17,6 +17,6 @@ export type AuthConfig<ListTypeInfo extends BaseListTypeInfo> = {
     }) => Promise<string>
     end: (args: { context: KeystoneContext<ListTypeInfo['all']> }) => Promise<void>
   }
-  /** Returns the authenticated item ID represented by a session. */
+  /** Returns the authenticated item ID from `context.session`, or `undefined` for a session without an authenticated item. */
   getAuthenticatedItemId: (context: KeystoneContext<ListTypeInfo['all']>) => AuthenticatedItemId
 }

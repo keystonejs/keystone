@@ -1,6 +1,6 @@
 import { config, fields, collection, singleton } from '@keystatic/core'
 import { superscriptIcon } from '@keystar/ui/icon/icons/superscriptIcon'
-import { mark, wrapper } from '@keystatic/core/content-components'
+import { block, mark, wrapper } from '@keystatic/core/content-components'
 import { cableIcon } from '@keystar/ui/icon/icons/cableIcon'
 import { creditCardIcon } from '@keystar/ui/icon/icons/creditCardIcon'
 
@@ -46,6 +46,20 @@ export default config({
             },
           },
           components: {
+            api: block({
+              label: 'API Definition',
+              schema: {
+                symbol: fields.text({
+                  label: 'API symbol',
+                  description: 'For example, @keystone-6/core/types#KeystoneConfig',
+                  validation: { isRequired: true },
+                }),
+                canonical: fields.checkbox({
+                  label: 'Use as the link destination',
+                  defaultValue: false,
+                }),
+              },
+            }),
             heading: wrapper({ label: 'Heading', schema: { id: fields.text({ label: 'ID' }) } }),
             well: wrapper({
               label: 'Well',

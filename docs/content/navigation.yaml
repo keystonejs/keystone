@@ -288,6 +288,11 @@ navGroups:
         status: default
   - groupName: Reference
     items:
+      - label: API Reference
+        link:
+          discriminant: url
+          value: /docs/reference/api
+        status: default
       - label: Telemetry
         link:
           discriminant: page

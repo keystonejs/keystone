@@ -215,8 +215,8 @@ type GroupUIConfig<ListTypeInfo extends BaseListTypeInfo> = {
 export function group<ListTypeInfo extends BaseListTypeInfo>(config: {
   /** Display label, or a synchronous/asynchronous function of the current request context. */
   label: MaybeSessionFunction<string, ListTypeInfo>
-  /** Help text, or a synchronous/asynchronous function of the current request context. */
   description?: MaybeSessionFunction<string, ListTypeInfo>
+  /** Admin UI defaults for fields in this group. Individual field settings take precedence. */
   fieldDefaults?: { ui?: GroupUIConfig<ListTypeInfo> }
   fields: BaseFields<ListTypeInfo>
 }) {

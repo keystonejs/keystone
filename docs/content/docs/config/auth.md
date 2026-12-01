@@ -50,6 +50,8 @@ export default withAuth(
 The function `createAuth` returns a function `withAuth` which should be used to wrap your `config()`.
 This wrapper validates the auth configuration, adds GraphQL authentication operations and Admin UI sign-in functionality. You need to implement `getSession` to define what `context.session` should contain.
 
+{% api symbol="@keystone-6/auth#createAuth" /%}
+
 ## Sessions
 
 The session strategy is passed to `createAuth` so auth mutations can start and end sessions. The same strategy should also be used in `getSession` which controls what goes on `context.session`.
@@ -121,24 +123,7 @@ import { jwtSessions } from '@keystone-6/auth'
 const jwt = jwtSessions()
 ```
 
-Options:
-
-- `secret` (default: `crypto.getRandomValues(new Uint8Array(32))`): The secret used to sign the JWT with HS256. It can either be a `Uint8Array` or a string in which case it is UTF-8 encoded. It must be at least 32 characters or bytes long.
-
-  Production deployments should generate the value once, store it securely, and provide the same secret to every process and after restarts so that sessions remain valid through restarts.
-
-- `maxAge` (default: `60 * 60 * 8` (8 hours)): The number of seconds until the [cookie expires](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie). JWT verification also rejects tokens whose `iat` is older than `maxAge`, even if their `exp` is later.
-- `secure` (default: `process.env.NODE_ENV === 'production'`): If `true`, the cookie is only sent to the server when a request is made with the `https:` scheme (except on localhost), and therefore is more resistant to man-in-the-middle attacks.
-  **Note:** Do not assume that `secure` prevents all access to sensitive information in cookies (session keys, login details, etc.).
-  Cookies with this attribute can still be read or modified with access to the client's hard disk, or from JavaScript if the HttpOnly cookie attribute is not set.
-  **Note:** Insecure sites (`http:`) can't set cookies with the `secure` attribute (since Chrome 52 and Firefox 52).
-  For Firefox, the `https:` requirements are ignored when the `secure` attribute is set by localhost (since Firefox 75).
-- `path` (default: `'/'`): A path that must exist in the requested URL, or the browser won't send the cookie header.
-  The forward slash (`/`) character is interpreted as a directory separator, and subdirectories will be matched as well: for `path: '/docs'`, `/docs`, `/docs/Web/`, and `/docs/Web/HTTP` will all match.
-- `domain` (default: current document URL): Host to which the cookie will be sent. See [cookie attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#attributes) for more details on the `domain` attribute.
-  **Note:** Only one domain is allowed. If a domain is specified then subdomains are always included.
-- `sameSite` (default: `'lax'`): Controls whether the cookie is sent with cross-origin requests. Can be one of `true`, `false`, `'strict'`, `'lax'` or `'none'`. See [cookie attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#attributes) for more details on the `sameSite` attribute.
-  **Note:** The `secure` attribute must also be set when `sameSite` is set to `none`.
+{% api symbol="@keystone-6/auth/session#JwtSessionsOptions" /%}
 
 If you want to use a different signing algorithm, you can implement your own session strategy. `createAuth` only needs an object with `start` and `end` methods:
 
@@ -182,36 +167,15 @@ const stored = storedSessions({
 })
 ```
 
-A `SessionStore` object has the following interface:
+{% api symbol="@keystone-6/auth#SessionStore" /%}
 
-```typescript
-const store = {
-  set: async (sessionId, data) => {
-    /* ... */
-  },
-  get: async sessionId => {
-    /* ... */
-    return data
-  },
-  delete: async sessionId => {
-    /* ... */
-  },
-}
-```
-
-- `set`: Set a value `data` for the key `sessionId`.
-- `get`: Get the `data` value associated with `sessionId`.
-- `delete`: Delete the entry associated with `sessionId` from the session store.
+{% api symbol="@keystone-6/auth#SessionStoreFunction" /%}
 
 ## Required options
 
 The core functionality of the authentication system provides a GraphQL mutation to authenticate a user and then start a session, and a sign in page in the Admin UI.
 
-- `listKey`: The name of the list to authenticate against.
-- `identityField`: The name of the field to use as an identity field. This field must have `{ isIndexed: 'unique' }` set.
-- `passwordField`: The name of the `password()` field used to authenticate users.
-- `sessionStrategy`: An object with `start` and `end` methods used to start and end sessions, such as `jwtSessions()` or `storedSessions()`. See [session strategies](#session-strategies).
-- `getAuthenticatedItemId`: A synchronous function that receives the `context` and returns the ID of the authenticated item from `context.session`, or `undefined` if the session does not represent an authenticated item.
+{% api symbol="@keystone-6/auth/types#AuthConfig" /%}
 
 ```typescript
 import { createAuth, jwtSessions } from '@keystone-6/auth'

@@ -6,6 +6,30 @@ This is for information on how to use the Keystone website. Please check out the
 
 Run `pnpm dev` from the `/docs` directory
 
+## Docsmill API reference experiment
+
+The generator reads the built declaration files behind Keystone's package exports. Build the packages from the repository root with `node_modules/.bin/preconstruct build`. Then, from `docs`, run:
+
+```sh
+DOCSMILL_PATH=/path/to/docsmill node scripts/api-reference/generate.mjs
+```
+
+`DOCSMILL_PATH` points to a Docsmill checkout with its dependencies installed. The generator defaults to `../../docsmill` relative to the Keystone repository root. The docs site reads the generated snapshot at `docs/generated/api-reference`.
+
+Place an API definition in a docs page with a standalone tag. For example:
+
+```markdoc
+{% api symbol="@keystone-6/core/types#KeystoneConfig" /%}
+```
+
+If a symbol appears in multiple tags, set `canonical=true` on the one that should receive links. Otherwise the first placement in docs path order receives them.
+
+To place a named Keystone supporting type, use its package and declaration path before the `#`. For example, `@keystone-6/core/types/config/index#KeystoneConfigDb` selects a type from `types/config/index.d.ts` in the built declarations.
+
+Run the generator again after changing tags or rebuilding Keystone. The [API reference](/docs/reference/api) has one page per package, with supporting types nested under the symbols that reference them. JSDoc appears in full as formatted Markdown, including in member definitions. TypeScript standard library names appear as plain text.
+
+Add `--measure` to compare generation without writing a snapshot. Use `--scope=keystone` for the Keystone-only baseline. The default scope follows references through dependencies.
+
 ## How is the website built?
 
 The website is a Next.js app. It is statically rendered for deployment. Documentation is spread between mdx files and some JS files (mostly for layout).

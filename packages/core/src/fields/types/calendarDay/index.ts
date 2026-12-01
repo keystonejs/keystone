@@ -23,14 +23,22 @@ export type CalendarDayFieldConfig<ListTypeInfo extends BaseListTypeInfo> = Comm
   ListTypeInfo,
   SimpleFieldTypeInfo<'String' | 'DateTime'>
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
   }
+  /** Use an ISO 8601 calendar date such as `1970-01-01`. */
   defaultValue?: string
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
     extendPrismaSchema?: (field: string) => string
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
   }
 }

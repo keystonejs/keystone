@@ -6,12 +6,15 @@ import type { MaybePromise } from './utils.ts'
 import type { FieldSelection, SelectedItem } from './item-selection.ts'
 
 export type KeystoneContext<TypeInfo extends BaseKeystoneTypeInfo = BaseKeystoneTypeInfo> = {
+  /** CRUD operations for each list. Returns internal items suitable for use in GraphQL resolvers. */
   db: KeystoneDbAPI<TypeInfo['lists']>
   graphql: KeystoneGraphQLAPI
+  /** The underlying Prisma Client. Access through it bypasses Keystone access control. */
   prisma: TypeInfo['prisma']
   // note this using the method syntax is important because we want TypeInfo['dbProvider'] to be bivariant, not contravariant
   // essentially so you don't get errors when assigning between contexts, this is technically unsound in the same way arrays in TS are unsound,
   // but not doing this would make things much harder to use
+  /** Runs the callback with a context backed by a Prisma transaction. Forwards options to Prisma’s `$transaction`. */
   transaction<T>(
     f: (context: KeystoneContext<TypeInfo>) => MaybePromise<T>,
     options?: {
@@ -25,14 +28,25 @@ export type KeystoneContext<TypeInfo extends BaseKeystoneTypeInfo = BaseKeystone
     }
   ): Promise<T>
 
+  /** Incoming request headers. */
   req?: Headers
+  /** Outgoing response headers. Unavailable on read-only contexts. */
   res?: Headers
+  /** The session returned by `getSession`, or `undefined` for a request without a session. */
   session?: TypeInfo['session']
+  /**
+   * Creates a context and loads its session using `getSession`. Request headers are cloned.
+   * Response headers are shared with derived contexts. Omit them for a read-only context
+   * without the ability to set response cookies.
+   */
   withHeaders: (req: Headers, res?: Headers) => Promise<KeystoneContext<TypeInfo>>
+  /** Creates a context with the supplied session. */
   withSession: (session?: TypeInfo['session']) => KeystoneContext<TypeInfo>
 
   // privilege escalation
+  /** Creates a context with access to lists and fields excluded by `graphql.omit`. */
   internal: () => KeystoneContext<TypeInfo> // WARNING: name may change
+  /** Creates a context that bypasses Keystone access control. */
   sudo: () => KeystoneContext<TypeInfo>
 
   /**
@@ -128,15 +142,18 @@ export type KeystoneDbAPI<ListsTypeInfo extends Record<string, BaseListTypeInfo>
 
 export type KeystoneGraphQLAPI = {
   schema: GraphQLSchema
+  /** Executes an operation and returns its data. Throws the first GraphQL error, if any. */
   run: <TData, TVariables extends Record<string, any>>(
     args: GraphQLExecutionArguments<TData, TVariables>
   ) => Promise<TData>
+  /** Executes an operation and returns the complete result, including data and errors. */
   raw: <TData, TVariables extends Record<string, any>>(
     args: GraphQLExecutionArguments<TData, TVariables>
   ) => Promise<ExecutionResult<TData>>
 }
 
 type GraphQLExecutionArguments<TData, TVariables> = {
+  /** A typed document supplies the result and variables types. */
   query: string | DocumentNode | TypedDocumentNode<TData, TVariables>
   variables?: TVariables
 }

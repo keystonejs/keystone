@@ -5,20 +5,33 @@ import type { KeystoneContext, MaybePromise } from '@keystone-6/core/types'
 
 type JwtSessionsOptions = {
   /**
-   * Secret used to sign session data. Must be at least 32 characters or bytes long.
-   * @default crypto.getRandomValues(new Uint8Array(32))
+   * Secret for signing JWTs with HS256. A string is UTF-8 encoded. The secret must be at least 32 characters or bytes long. In production, use a securely stored value shared by every process and preserved across restarts.
+   * @default `crypto.getRandomValues(new Uint8Array(32))`
    */
   secret?: MaybePromise<string | Uint8Array<ArrayBuffer>>
-  /** Session lifetime in seconds. @default 8 hours */
+  /**
+   * Session lifetime in seconds. The cookie expires after this interval, and JWT verification rejects tokens whose `iat` is older than the lifetime even if their `exp` is later.
+   * @default 8 hours
+   */
   maxAge?: number
-  /** @default 'keystonejs-session' */
+  /** @default `'keystonejs-session'` */
   cookieName?: string
-  /** @default process.env.NODE_ENV === 'production' */
+  /**
+   * Sets the cookie’s `Secure` attribute. Browsers send secure cookies over HTTPS, with an exception for localhost. Use HTTPS in production.
+   * @default `process.env.NODE_ENV === 'production'`
+   */
   secure?: boolean
-  /** @default '/' */
+  /**
+   * Limits the cookie to a URL path and its subdirectories.
+   * @default `'/'`
+   */
   path?: string
+  /** Sets the host and its subdomains that can receive the cookie. Omit it to use only the current host. */
   domain?: string
-  /** @default 'lax' */
+  /**
+   * Controls when the browser sends the cookie on cross-site requests. Set `secure: true` when using `'none'`. See [cookie attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#attributes).
+   * @default `'lax'`
+   */
   sameSite?: true | false | 'lax' | 'strict' | 'none'
 }
 
@@ -135,6 +148,7 @@ export function jwtSessions<Session extends object = { sub: string }>(
 }
 
 export type SessionStore<Session> = {
+  /** Reads the session data stored under the key. Return `undefined` when it is missing or expired. */
   get(key: string): MaybePromise<Session | undefined>
   set(key: string, value: Session): void | Promise<void>
   delete(key: string): void | Promise<void>

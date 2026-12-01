@@ -10,8 +10,11 @@ import { Well } from './primitives/Well.tsx'
 import { YouTubeEmbed } from './primitives/YouTubeEmbed.tsx'
 import { Emoji } from './primitives/Emoji.tsx'
 import { ComingSoon } from './docs/ComingSoon.tsx'
+import { ApiDefinition, ApiModule } from './docs/ApiDefinition.tsx'
 
 const renderers: Record<string, ElementType> = {
+  ApiDefinition,
+  ApiModule,
   code: InlineCode,
   CodeBlock(props: { content: string; language: string }) {
     return (

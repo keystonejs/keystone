@@ -15,15 +15,25 @@ export type BigIntFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFie
   ListTypeInfo,
   SimpleFieldTypeInfo<'BigInt'>
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
+  /** `autoincrement` requires PostgreSQL and a non-nullable column. */
   defaultValue?: bigint | null | { kind: 'autoincrement' }
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
+    /** @default `-(2n ** 63n)` */
     min?: bigint
+    /** @default `2n ** 63n - 1n` */
     max?: bigint
   }
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }

@@ -26,8 +26,13 @@ export type JsonFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonField
   ListTypeInfo,
   FieldTypeInfo
 > & {
+  /** @default null */
   defaultValue?: JSONValue
-  db?: { map?: string; extendPrismaSchema?: (field: string) => string }
+  db?: {
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
+    map?: string
+    extendPrismaSchema?: (field: string) => string
+  }
 }
 
 export function json<ListTypeInfo extends BaseListTypeInfo>({

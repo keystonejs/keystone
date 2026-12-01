@@ -8,14 +8,9 @@ See the [Document Field guide](https://keystonejs.com/docs/guides/document-field
 [demo](https://keystonejs.com/docs/guides/document-field-demo) and
 [example project](https://github.com/keystonejs/keystone/tree/main/examples/document-field) for details.
 
-Options:
+{% api symbol="@keystone-6/fields-document#document" /%}
 
-- `relationships`
-- `componentBlocks`
-- `formatting`
-- `links`
-- `dividers`
-- `layouts`
+{% api symbol="@keystone-6/fields-document#DocumentFieldConfig" /%}
 
 ```typescript
 import { config, list } from '@keystone-6/core';

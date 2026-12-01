@@ -72,13 +72,23 @@ export type DocumentFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonF
   ListTypeInfo,
   BaseFieldTypeInfo
 > & {
+  /** Defines the related lists and item selections available in the document. */
   relationships?: RelationshipsConfig
+  /** Custom components that editors can insert into the document. */
   componentBlocks?: Record<string, ComponentBlock>
+  /** Set to `true` to enable formatting features or provide options to enable specific features. */
   formatting?: boolean | FormattingConfig
+  /** @default false */
   links?: boolean
+  /** @default false */
   dividers?: boolean
+  /** Available column layouts. Each array lists the relative widths of its columns. */
   layouts?: readonly (readonly [number, ...number[]])[]
-  db?: { map?: string; extendPrismaSchema?: (field: string) => string }
+  db?: {
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
+    map?: string
+    extendPrismaSchema?: (field: string) => string
+  }
 }
 
 export function document<ListTypeInfo extends BaseListTypeInfo>({

@@ -117,6 +117,14 @@ export default config({
 })
 ```
 
+## Hook configuration
+
+Add hooks to a list or to an individual field.
+
+{% api symbol="@keystone-6/core/types#ListHooks" /%}
+
+{% api symbol="@keystone-6/core/types#FieldHooks" /%}
+
 ### Selecting item fields
 
 Use `selectItem` to select the particular fields that your hook on uses on `item` or `originalItem`. Keystone uses this to only fetch exactly the columns that are required rather than the whole item. The callback is typed so that unselected item properties are unavailable. `id` is always included.

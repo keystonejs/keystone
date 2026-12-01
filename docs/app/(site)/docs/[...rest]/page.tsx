@@ -2,12 +2,16 @@ import { notFound } from 'next/navigation'
 import Markdoc, { type Tag } from '@markdoc/markdoc'
 
 import { reader } from '../../../../keystatic/reader.ts'
-import { baseMarkdocConfig } from '../../../../markdoc/config.ts'
+import { baseMarkdocConfig, type ApiMarkdocConfig } from '../../../../markdoc/config.ts'
+import { groupApiModules } from '../../../../markdoc/api-modules.ts'
 import { extractHeadings } from '../../../../markdoc/headings.ts'
 import PageClient from './page-client.tsx'
 import type { EntryWithResolvedLinkedFiles } from '@keystatic/core/reader'
 import type keystaticConfig from '../../../../keystatic.config'
 import { DocsLayout } from '../../../../components/docs/DocsLayout.tsx'
+import { ApiReferencePage } from '../../../../components/docs/ApiReferencePage.tsx'
+import { readApiIndex, readInlineApis } from '../../../../lib/api-reference/read.ts'
+import { apiReferenceSlug } from '../../../../lib/api-reference/types.ts'
 
 export type Document = NonNullable<
   Pick<
@@ -20,14 +24,27 @@ export type Document = NonNullable<
 
 export default async function DocPage({ params }) {
   const _params = await params
-  const doc = await reader.collections.docs.read(_params!.rest.join('/'), {
+  const slug = _params.rest.join('/')
+  if (slug === apiReferenceSlug || slug.startsWith(`${apiReferenceSlug}/`)) {
+    return <ApiReferencePage path={slug.slice(apiReferenceSlug.length + 1)} />
+  }
+
+  const doc = await reader.collections.docs.read(slug, {
     resolveLinkedFiles: true,
   })
   if (!doc) return notFound()
 
+  const hasApiTag = Array.from(doc.content.node.walk()).some(node => node.tag === 'api')
+  const markdocConfig: ApiMarkdocConfig = {
+    ...baseMarkdocConfig,
+    apiDefinitions: hasApiTag ? await readInlineApis(slug) : undefined,
+  }
   const transformedDoc: Document = {
     ...doc,
-    content: Markdoc.transform(doc.content.node, baseMarkdocConfig) as Tag,
+    content: Markdoc.transform(doc.content.node, markdocConfig) as Tag,
+  }
+  if (hasApiTag) {
+    transformedDoc.content.children = groupApiModules(transformedDoc.content.children)
   }
 
   const headings = [
@@ -36,7 +53,11 @@ export default async function DocPage({ params }) {
   ]
 
   return (
-    <DocsLayout headings={headings} editPath={`docs/${(_params?.rest as string[]).join('/')}.md`}>
+    <DocsLayout
+      headings={headings}
+      noRightNav={hasApiTag && headings.length === 1}
+      editPath={`docs/${slug}.md`}
+    >
       <PageClient document={JSON.parse(JSON.stringify(transformedDoc))} />
     </DocsLayout>
   )
@@ -45,7 +66,14 @@ export default async function DocPage({ params }) {
 // Dynamic SEO page metadata
 export async function generateMetadata({ params }) {
   const _params = await params
-  const doc = await reader.collections.docs.read(_params!.rest.join('/'))
+  const slug = _params.rest.join('/')
+  if (slug === apiReferenceSlug || slug.startsWith(`${apiReferenceSlug}/`)) {
+    const path = slug.slice(apiReferenceSlug.length + 1)
+    const index = path ? await readApiIndex() : undefined
+    const name = index?.packages.find(pkg => pkg.slug === path)?.name
+    return { title: name ? `${name} - Keystone API Reference` : 'Keystone API Reference' }
+  }
+  const doc = await reader.collections.docs.read(slug)
   return {
     title: doc?.title ? `${doc.title} - Keystone 6 Documentation` : 'Keystone 6 Documentation',
     description: doc?.description,
@@ -54,6 +82,10 @@ export async function generateMetadata({ params }) {
 
 // Static HTML page generation for each document page
 export async function generateStaticParams() {
-  const pages = await reader.collections.docs.list()
+  const [pages, apiIndex] = await Promise.all([reader.collections.docs.list(), readApiIndex()])
+  pages.push(apiReferenceSlug)
+  for (const pkg of apiIndex?.packages ?? []) {
+    pages.push(`${apiReferenceSlug}/${pkg.slug}`)
+  }
   return pages.map(page => ({ rest: page.split('/') }))
 }

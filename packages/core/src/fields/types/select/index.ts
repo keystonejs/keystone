@@ -18,13 +18,11 @@ export type SelectFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFie
 > &
   (
     | {
-        /**
-         * When a value is provided as just a string, it will be formatted in the same way
-         * as field labels are to create the label.
-         */
+        /** Allowed values for the field. A string uses the human-readable form of the value as its label. An object lets you supply the Admin UI label explicitly. */
         options: readonly ({ label: string; value: string } | string)[]
         /**
-         * If `enum` is provided on SQLite, it will use an enum in GraphQL but a string in the database.
+         * Chooses between string and enum values. On SQLite, an enum is stored as a string.
+         * @default `'string'`
          */
         type?: 'string' | 'enum'
         defaultValue?: string
@@ -36,18 +34,23 @@ export type SelectFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFie
       }
   ) & {
     ui?: {
+      /** @default `'select'` */
       displayMode?: 'select' | 'segmented-control' | 'radio'
     }
 
     validation?: {
       /**
+       * A required field uses a non-nullable column by default.
        * @default false
        */
       isRequired?: boolean
     }
+    /** @default false */
     isIndexed?: boolean | 'unique'
     db?: {
+      /** @default `false` when `validation.isRequired` is set, otherwise `true` */
       isNullable?: boolean
+      /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
       map?: string
       extendPrismaSchema?: (field: string) => string
     }

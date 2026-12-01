@@ -14,21 +14,41 @@ export type TextFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonField
   ListTypeInfo,
   SimpleFieldTypeInfo<'String'>
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
   ui?: {
+    /** @default `'input'` */
     displayMode?: 'input' | 'textarea'
   }
   validation?: {
     /**
-     * Makes the field disallow null values and require a string at least 1 character long
+     * Requires a non-empty string in the Admin UI and in GraphQL creates and updates. Use `db.isNullable` to configure database nullability.
+     * @default false
      */
     isRequired?: boolean
-    match?: { regex: RegExp; explanation?: string }
-    length?: { min?: number; max?: number }
+    match?: {
+      regex: RegExp
+      /**
+       * Message shown in the Admin UI and returned by GraphQL when a value fails the pattern.
+       * @default `${fieldLabel} must match ${validation.match.regex}`
+       */
+      explanation?: string
+    }
+    length?: {
+      /** @default One character for required text */
+      min?: number
+      max?: number
+    }
   }
+  /** @default An empty string for a non-nullable field, otherwise `null`. */
   defaultValue?: string | null
   db?: {
+    /**
+     * See [the rationale for this default](https://github.com/keystonejs/keystone/discussions/7158).
+     * @default false
+     */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
     /**
@@ -38,6 +58,8 @@ export type TextFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonField
      * See Prisma's documentation for more information about the supported types.
      *
      * https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#string
+     *
+     * See also [Choosing a Database](https://keystonejs.com/docs/guides/choosing-a-database).
      */
     nativeType?:
       | 'Text' // PostgreSQL and MySQL

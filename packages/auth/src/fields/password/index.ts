@@ -29,19 +29,33 @@ export type PasswordFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonF
   FieldTypeInfo
 > & {
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
-    match?: { regex: RegExp; explanation?: string }
+    match?: {
+      regex: RegExp
+      /**
+       * Message shown in the Admin UI and returned by GraphQL when a value fails the pattern.
+       * @default `${fieldLabel} must match ${validation.match.regex}`
+       */
+      explanation?: string
+    }
     length?: {
-      /** @default 8 */
+      /** @default 8 for a required password */
       min?: number
       max?: number
     }
   }
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }
+  /** Hashes and compares passwords. The default uses bcrypt with a work factor of 10 and rejects inputs that bcrypt would truncate. */
   kdf?: KDF
 }
 

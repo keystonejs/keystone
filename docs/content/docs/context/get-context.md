@@ -34,6 +34,8 @@ The `context` returned from `getContext` is not a global - every time you instan
 Without careful usage, you may encounter the warnings that there are too many instances of your Prisma Client.
 {% /hint %}
 
+{% api symbol="@keystone-6/core/context#getContext" /%}
+
 ## Related resources
 
 {% related-content %}

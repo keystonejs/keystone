@@ -38,16 +38,14 @@ export default config({
   graphql: {
     /* ... */
   },
-  extendGraphqlSchema: {
-    /* ... */
-  },
 })
 ```
 
 We will cover each of these options below.
 
-The configuration object has a TypeScript type of `KeystoneConfig`, which can be imported from `@keystone-6/core/types`.
-This type definition should be considered the source of truth for the available configuration options.
+The configuration object passed to `config()` has the type `KeystoneConfigPre`, which can be imported from `@keystone-6/core/types`.
+
+{% api symbol="@keystone-6/core/types#KeystoneConfigPre" canonical=true /%}
 
 Note: It is important to pass a `TypeInfo` type argument to the config function as it ensures proper typing for the [Keystone Context](../context/overview). This type is automatically created in `generated/keystone/types`. You can customize the output path of the generated type by specifying it in the config object.
 
@@ -80,7 +78,9 @@ export default config<TypeInfo>({
 ## listDefaults
 
 The `listDefaults` config option provides defaults for every list. It supports
-`graphql.omit` and `graphql.maxTake`:
+`graphql.omit` and `graphql.maxTake`.
+
+{% api symbol="@keystone-6/core/types#ListDefaults" /%}
 
 ```typescript
 export default config<TypeInfo>({
@@ -112,27 +112,13 @@ export default config<TypeInfo>({
 })
 ```
 
-Per-list configuration takes precedence. Boolean `omit` values replace the default
-entirely, while object values inherit operations that are not specified. An undefined
-`maxTake` inherits the default; set it to `Infinity` to make a list unlimited.
-
 ## db
 
 The `db` config option configures the database used to store data in your Keystone system.
 Keystone supports the database types **PostgreSQL**, **MySQL** and **SQLite**.
 These database types are powered by their corresponding Prisma database providers; `postgresql`, `mysql` and `sqlite`.
 
-- `provider`: The database provider to use, it can be one of `postgresql`, `mysql` or `sqlite`.
-- `prismaClientOptions`: A function returning the options for the Prisma client. This must include an `adapter` for your database.
-- `prismaClientPath` (default: `generated/prisma`): The output directory for the generated Prisma client.
-- `prismaSchemaPath` (default: `schema.prisma`): The path where Keystone writes its generated Prisma schema.
-- `extendPrismaClient`: A function that receives the generated Prisma Client instance and returns a client extended with custom functionality.
-- `extendPrismaSchema`: A function that receives the generated Prisma schema and returns a customised schema.
-- `requireItemSelection` (default: `false`): Require that all functions that accept an `item` use `selectItem`, `g.itemField` or `g.fieldTypeOutput` so that Keystone only has to fetch the particular columns required by a query rather than all columns
-- `onConnect`: which takes a [`KeystoneContext`](../context/overview) object, and lets perform any actions you might need at startup, such as data seeding
-- `idField` (default: `{ kind: "cuid" }`): The kind of id field to use, it can be one of: `cuid`, `uuid`, `nanoid`, `ulid`, or `autoincrement`.
-  This can also be customised at the list level `db.idField`.
-  If you are using `autoincrement`, you can also specify `type: 'BigInt'` on PostgreSQL and MySQL to use BigInts.
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigDb" /%}
 
 The Database URL used by the Prisma CLI and `prisma db push` used in `keystone dev` are defined in the `prisma.config.ts`. Keystone creates an initial config if it is missing, but never overwrites the config.
 
@@ -214,22 +200,9 @@ The `ui` config option configures the Admin UI which is provided by Keystone.
 This config option is for top level configuration of the Admin UI.
 Fine grained configuration of how lists and fields behave in the Admin UI is handled in the `lists` definition (see the [Lists API](./lists) for more details).
 
-Options:
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigUi" /%}
 
-- `isDisabled` (default: `false`): If `isDisabled` is set to `true` then the Admin UI will be completely disabled.
-- `isAccessAllowed` (default: `(context) => context.session !== undefined`): This function controls whether a user can view the Admin UI.
-  It takes a [`KeystoneContext`](../context/overview) object as an argument.
-
-Advanced configuration:
-
-- `publicPages` (default: `[]`): An array of page routes that bypass the `isAccessAllowed` function.
-- `pageMiddleware` (default: `undefined`): An async middleware function that can optionally return a redirect
-- `getAdditionalFiles` (default: `undefined`): An async function that returns an array of `AdminFileToWrite` objects indicating files to be added to the system at `build` time.
-  If the `mode` is `'write'`, then the code to be written to the file should be provided as the `src` argument.
-  If the `mode` is `'copy'` then an `inputPath` value should be provided.
-  The `outputPath` indicates where the file should be written or copied to
-  **Note**: This API is designed for use by plugins, such as the [`@keystone-6/auth`](./auth) package.
-  See the [Custom Admin UI Pages](../guides/custom-admin-ui-pages) guide for details on simpler ways to customise your Admin UI.
+For an example of files generated by a plugin, see [Authentication](./auth).
 
 ```typescript
 export default config<TypeInfo>({
@@ -265,14 +238,7 @@ export default config<TypeInfo>({
 The `dev` and `start` commands from the Keystone [command line](../guides/cli) will start an Express web-server for you.
 This server is configured via the `server` configuration option.
 
-Options:
-
-- `cors` (default: `undefined`): Allows you to configure the [cors middleware](https://www.npmjs.com/package/cors#configuration-options) for your Express server.
-  If left undefined `cors` will not be used.
-- `port` (default: `3000` ): The port your Express server will listen on.
-- `options` (default: `undefined`): The [`http.createServer`](https://nodejs.org/api/http.html#httpcreateserveroptions-requestlistener) options used by Node.
-- `extendExpressApp` (default: `undefined`): Allows you to extend the express app that Keystone creates.
-- `extendHttpServer` (default: `undefined`): Allows you to extend the node `http` server that runs Keystone.
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigServer" /%}
 
 ```typescript
 export default config<TypeInfo>({
@@ -408,6 +374,8 @@ _Note_: when using `keystone dev`, `extendHttpServer` is only called once on sta
 
 The `getSession` option receives a context containing `req` and optional `res` WHATWG `Headers`, and returns a non-null session object or `undefined`.
 
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigGetSession" /%}
+
 ```typescript
 export default config<TypeInfo>({
   async getSession({ context }) {
@@ -424,17 +392,7 @@ See the [Session API](./session) for more about `getSession`, the [Authenticatio
 
 The `graphql` config option allows you to configure certain aspects of your GraphQL API.
 
-Options:
-
-- `debug` (default: `process.env.NODE_ENV !== 'production'`): If `true`, stacktraces from both Apollo errors and Keystone errors will be included in the errors returned from the GraphQL API.
-  These can be filtered out with `apolloConfig.formatError` if you need to process them, but do not want them returned over the GraphQL API.
-- `path` (default: `'/api/graphql'`): The path of the GraphQL API endpoint.
-- `playground` (default: `process.env.NODE_ENV !== 'production'`)
-  - `true` - Add `ApolloServerPluginLandingPageGraphQLPlayground` to the Apollo Server plugins
-  - `false` - Add `ApolloServerPluginLandingPageDisabled` to the Apollo Server plugins
-  - `'apollo'` - Do not add any plugins to the Apollo config, this will use [Apollo Sandbox](https://www.apollographql.com/docs/apollo-server/testing/build-run-queries/#apollo-sandbox)
-- `apolloConfig` (default: `undefined`): Allows you to pass [extra options](https://www.apollographql.com/docs/apollo-server/api/apollo-server/#constructor) into the `ApolloServer` constructor.
-- `schemaPath` (default: `schema.graphql`): The path of the generated GraphQL API schema.
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigGraphql" /%}
 
 ```typescript
 export default config<TypeInfo>({
@@ -452,19 +410,20 @@ export default config<TypeInfo>({
 
 ## extendGraphqlSchema
 
-The `extendGraphqlSchema` config option allows you to extend the GraphQL API which is generated by Keystone based on your schema definition.
-It has a TypeScript type of `(schema: import("graphql").GraphQLSchema) => import("graphql").GraphQLSchema`.
+Use `graphql.extendGraphqlSchema` to extend the GraphQL API generated from your Keystone schema.
 
-`extendGraphqlSchema` expects a function that takes the GraphQL Schema generated by Keystone and returns a valid GraphQL Schema
+{% api symbol="@keystone-6/core/types/config/index#KeystoneConfigExtendGraphqlSchema" /%}
 
 ```typescript
 import type { GraphQLSchema } from 'graphql'
 import { config, g } from '@keystone-6/core'
 
 export default config<TypeInfo>({
-  extendGraphqlSchema: (keystoneSchema: GraphQLSchema) => {
-    /* ... */
-    return newExtendedSchema
+  graphql: {
+    extendGraphqlSchema: (keystoneSchema: GraphQLSchema) => {
+      /* ... */
+      return newExtendedSchema
+    },
   },
   /* ... */
 })

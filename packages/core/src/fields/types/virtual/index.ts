@@ -40,6 +40,7 @@ export type VirtualFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFi
   ListTypeInfo,
   FieldTypeInfo
 > & {
+  /** Pass a callback to use the generated GraphQL types for other lists. */
   field:
     | VirtualFieldGraphQLField<ListTypeInfo['item'], KeystoneContext<ListTypeInfo['all']>>
     | ((lists: {
@@ -53,12 +54,12 @@ export type VirtualFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFi
   >[]
   ui?: {
     /**
-     * This can be used by the AdminUI to fetch the relevant sub-fields
-     *   or arguments on a non-scalar field GraphQL type
+     * GraphQL arguments or selections to append to the field in Admin UI queries. Supply this for a field with required arguments or a non-scalar, non-enum return type, or hide it in both the item and list views.
+     *
      * ```graphql
      * query {
-     *   ${list}(where: { id: "..." }) {
-     *     ${field}${ui.query}
+     *   item(where: { id: "..." }) {
+     *     field${ui.query}
      *   }
      * }
      * ```

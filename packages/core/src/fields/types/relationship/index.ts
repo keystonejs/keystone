@@ -16,27 +16,14 @@ type ListKeyFromRef<Ref extends string> = Ref extends `${infer ListKey}.${string
 // This is the default display mode for Relationships
 type SelectDisplayConfig<ListTypeInfo extends BaseListTypeInfo, Ref extends string> = {
   ui?: {
-    // Sets the relationship to display as a Select field
+    /** @default `'select'` */
     displayMode?: 'select'
-    /**
-     * The path of the field to use from the related list for item labels in the select.
-     * Defaults to the labelField (if set) on the related list.
-     */
+    /** Related-list field used for item labels. Defaults to the related list’s label field. */
     labelField?: string
-    /**
-     * The paths of the fields to use from the related list when searching in the select.
-     * Defaults to the initialSearchFields (if set) on the related list.
-     */
+    /** Related-list fields searched by the select. Each field must support text search. Defaults to the related list’s search fields. */
     searchFields?: string[]
-    /**
-     * The filter to apply when shown in the select.
-     * Defaults to the initialSort (if set) on the related list.
-     */
     filter?: ListTypeInfo['all']['lists'][ListKeyFromRef<Ref>]['inputs']['where']
-    /**
-     * The sort to apply when shown in the select.
-     * Defaults to the initialSort (if set) on the related list.
-     */
+    /** Sort order for items in the select, such as `{ field: 'name', direction: 'ASC' }`. Defaults to the related list’s initial sort. */
     sort?: ListSortDescriptor<string>
   }
 }
@@ -44,7 +31,7 @@ type SelectDisplayConfig<ListTypeInfo extends BaseListTypeInfo, Ref extends stri
 type CountDisplayConfig<ListTypeInfo extends BaseListTypeInfo> = {
   many: true
   ui?: {
-    // Sets the relationship to display as a count
+    /** Shows the number of related items. Requires a to-many relationship and a read-only, hidden, or dynamic item view field mode. */
     displayMode: 'count'
     itemView: {
       fieldMode: ReadOnlyItemViewFieldMode<ListTypeInfo>
@@ -56,6 +43,7 @@ type TableDisplayConfig<ListTypeInfo extends BaseListTypeInfo> = {
   ref: `${string}.${string}`
   many: true
   ui?: {
+    /** Shows related items in a table. Requires a two-sided to-many relationship and a read-only, hidden, or dynamic item view field mode. */
     displayMode: 'table'
     initialSort?: ListSortDescriptor<string>
     columns?: string[]
@@ -70,6 +58,7 @@ type OneDbConfig = {
   many?: false
   db?: {
     extendPrismaSchema?: (field: string) => string
+    /** Stores the foreign key in this list’s table for a two-sided relationship. Set it on one side of a one-to-one relationship. */
     foreignKey?:
       | true
       | {
@@ -171,9 +160,15 @@ export type RelationshipFieldConfig<
   ListTypeInfo extends BaseListTypeInfo,
   Ref extends `${keyof ListTypeInfo['all']['lists'] & string}${'' | `.${string}`}`,
 > = CommonFieldConfig<ListTypeInfo, FieldTypeInfo> & {
+  /** @default false */
   many?: boolean
+  /** Related list key for a one-sided relationship or `List.field` for a two-sided relationship. */
   ref: Ref
   ui?: {
+    /**
+     * Hides the button for creating related items in the Admin UI.
+     * @default false
+     */
     hideCreate?: boolean
   }
 } & (OneDbConfig | ManyDbConfig) &

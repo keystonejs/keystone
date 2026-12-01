@@ -7,6 +7,9 @@ A `file` field represents a file of any type.
 
 See [the Images and Files guide](../guides/images-and-files) for details on how to configure `storage` for the `file` field type.
 
+{% api symbol="@keystone-6/fields-media-multipart#file" /%}
+
+{% api symbol="@keystone-6/fields-media-multipart#FileFieldConfig" /%}
 
 ```typescript
 import { config, list } from '@keystone-6/core';
@@ -44,7 +47,3 @@ export default config({
   /* ... */
 });
 ```
-
-Options:
-
-- `storage`(required): An object that defines how to upload (`put`), delete (`delete`) and get a URL to the file (`url`).

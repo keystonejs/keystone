@@ -5,19 +5,9 @@ description: "A reference of Keystone's password field type, configuration and o
 
 A `password` field from `@keystone-6/auth` represents a hashed password value.
 
-Options:
+{% api symbol="@keystone-6/auth#password" /%}
 
-- `db.map`: Adds a [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map) attribute to this field which changes the column name in the database
-- `db.isNullable` (default: `validation.isRequired ? false : true`): If `false` then this field will be made non-nullable in the database and it will never be possible to set as `null`.
-- `validation.isRequired` (default: `false`): If `true` then this field can never be set to `null`.
-  It validate this when creating and updating an item through the GraphQL API or the Admin UI.
-  It will also default `db.isNullable` to false.
-- `validation.length.min` (default: `8`): This describes the minimum length allowed. If you attempt to submit a string shorter than this, you will get a validation error.
-- `validation.length.max` (default: `undefined`): This describes the maximum length allowed. If you attempt to submit a string longer than this, you will get a validation error.
-- `validation.match` (default: `undefined`): This describes a pattern that values for this field must match
-  - `validation.match.regex`: The regular expression
-  - `validation.match.explanation` (default: `${fieldLabel} must match ${validation.match.regex}`): A message shown in the Admin when a value doesn't match the regex and returned as a validation error from the GraphQL API
-- `kdf` (default: `{ hash: (secret) => bcryptjs.hash(secret, 10), compare: (secret, hash) => bcryptjs.compare(secret, hash) }`): An object with `hash` and `compare` functions for hashing and comparing passwords. The default uses `bcryptjs` and rejects truncated inputs.
+{% api symbol="@keystone-6/auth#PasswordFieldConfig" /%}
 
 ```typescript
 import { config, list } from '@keystone-6/core';

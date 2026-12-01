@@ -1,0 +1,137 @@
+.api-symbol {
+  border-block-end: 1px solid var(--border);
+  padding-block: 1rem;
+  min-width: 0;
+}
+
+.api-nested > .api-symbol:last-child {
+  border-block-end: 0;
+}
+
+.prose .api-symbol-heading,
+.prose .api-module-heading,
+.api-module-close {
+  font: 400 1.35rem/1.4 var(--font-mono, monospace);
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.prose .api-symbol-heading a {
+  text-decoration: none;
+}
+
+.prose .api-symbol-heading a:hover {
+  text-decoration: underline;
+}
+
+.api-symbol-heading:target {
+  background-color: #ffff54ba;
+  color: #222;
+}
+
+.api-module {
+  min-width: 0;
+  margin-block: 1.75rem;
+}
+
+.prose .api-module-heading {
+  border-block-end: 2px solid var(--border);
+  padding-block-end: 0.25rem;
+  margin-block-end: 0;
+}
+
+.api-module-close {
+  margin-block: 0;
+}
+
+.api-related {
+  margin-block-start: 0.5rem;
+}
+
+.api-related summary,
+.api-package-group summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.api-nested {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: clamp(0.4rem, 1.5vw, 1rem);
+}
+
+.api-related .api-symbol-heading {
+  font-size: 1.1rem;
+}
+
+.api-placed-symbol {
+  margin-block: 0.5rem;
+}
+
+.api-signature {
+  color: var(--text);
+  font: 0.9rem/1.65 var(--font-mono, monospace);
+  margin-block-start: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.prose .api-signature a {
+  color: #285baf;
+  text-decoration: none;
+}
+
+.prose .api-signature a:hover {
+  text-decoration: underline;
+}
+
+.api-indent {
+  padding-inline-start: 2ch;
+}
+
+.api-jsdoc {
+  border-inline-start: 2px solid #a7f3d0;
+  color: var(--text);
+  font: 0.925rem/1.55 var(--font-body);
+  margin-block: 0.5rem;
+  padding-inline-start: 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.api-jsdoc p {
+  margin: 0.25rem 0;
+}
+
+.api-token-keyword {
+  color: #994cc3;
+}
+.api-token-intrinsic,
+.api-token-colon {
+  color: #177e83;
+}
+.api-token-string {
+  color: #a64641;
+}
+.api-token-symbol {
+  color: var(--text-heading);
+}
+
+[data-theme='dark'] .api-token-keyword {
+  color: #dcadf0;
+}
+[data-theme='dark'] .api-token-intrinsic,
+[data-theme='dark'] .api-token-colon {
+  color: #8bdadd;
+}
+[data-theme='dark'] .api-token-string {
+  color: #ffb2a3;
+}
+
+[data-theme='dark'] .prose .api-signature a {
+  color: #9abfff;
+}
+
+.api-package-group {
+  margin-block-start: 1rem;
+}

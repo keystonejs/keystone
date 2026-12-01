@@ -49,10 +49,6 @@ export type Action<
   ListTypeInfo extends BaseListTypeInfo,
   Args extends ActionArgsConfig<ListTypeInfo> | undefined,
 > = {
-  /**
-   * Controls who or what can use this action
-   * @see https://www.keystonejs.com/guides/auth-and-access-control
-   */
   access: ActionAccessControlFunction<ListTypeInfo>
   resolve: (
     args: {
@@ -65,13 +61,13 @@ export type Action<
   ) => MaybePromise<ListTypeInfo['item'] | null>
   graphql?: {
     /**
-     * The name of the singular mutation in the GraphQL schema
-     * @default {action}{list.graphql.singular}
+     * Overrides the singular mutation name, such as `votePost`.
+     * @default `{action}{list.graphql.singular}`
      */
     singular?: string
     /**
-     * The name of the plural mutation in the GraphQL schema
-     * @default {action}{list.graphql.plural}
+     * Overrides the plural mutation name, such as `votePosts`.
+     * @default `{action}{list.graphql.plural}`
      */
     plural?: string
     /**
@@ -92,7 +88,7 @@ export type Action<
     label: string
 
     /**
-     * The icon name used to represent the action in the Admin UI.
+     * Name of an icon from `@keystar/ui/icon/all` to display alongside the action label.
      * @default null
      */
     icon?: keyof typeof KeystarIcons | null
@@ -130,18 +126,15 @@ export type Action<
     }
 
     itemView?: {
-      /**
-       * Controls the action mode for this action in the item view in the Admin UI.
-       * @default 'enabled'
-       */
+      /** @default `'enabled'` */
       actionMode?: MaybeItemActionFunctionWithFilter<
         'enabled' | 'disabled' | 'hidden',
         'disabled' | 'hidden',
         ListTypeInfo
       >
       /**
-       * Controls the navigation behaviour after the action completes in the item view in the Admin UI.
-       * @default 'follow'
+       * Controls what happens after the action. `'follow'` opens the returned item or the list for `null`. `'refetch'` refreshes the item in place. `'return'` opens the list view.
+       * @default `'follow'`
        */
       navigation?: 'follow' | 'refetch' | 'return'
 
@@ -158,10 +151,7 @@ export type Action<
       hideToast?: boolean
     }
     listView?: {
-      /**
-       * Controls the action mode for this action in the list view in the Admin UI.
-       * @default 'enabled'
-       */
+      /** @default `'enabled'` */
       actionMode?: MaybeSessionFunctionWithFilter<
         'enabled' | 'disabled' | 'hidden',
         'disabled' | 'hidden',
@@ -185,6 +175,7 @@ export type ListConfig<ListTypeInfo extends BaseListTypeInfo> = {
    */
   access: ListAccessControl<ListTypeInfo>
 
+  /** Maps field names to their definitions. See the [Fields API](https://keystonejs.com/docs/fields/overview). */
   fields: BaseFields<ListTypeInfo>
   fieldDefaults?: FieldDefaults<ListTypeInfo>
   actions?: BaseActions<ListTypeInfo>
@@ -203,8 +194,8 @@ export type ListConfig<ListTypeInfo extends BaseListTypeInfo> = {
   db?: ListDBConfig
 
   /**
-   * Controls if this list is a singleton
-   * @see https://keystonejs.com/docs/config/lists#is-singleton
+   * Limits the list to a single item. See [Singletons](https://keystonejs.com/docs/config/lists#is-singleton).
+   * @default false
    */
   isSingleton?: boolean
 }
@@ -276,9 +267,8 @@ export type ListAdminUIConfig<ListTypeInfo extends BaseListTypeInfo> = {
   labelField?: 'id' | Exclude<ListTypeInfo['fields'], number>
 
   /**
-   * The fields used by the Admin UI when searching this list.
-   * It is always possible to search by id and `id` should not be specified in this option.
-   * @default The `labelField` if it has a string `contains` filter, otherwise none.
+   * Fields the Admin UI searches in the list view and relationship selectors. Each field must support text search. ID search is always available, so omit `id` here.
+   * @default The fields that support a string `contains` filter.
    */
   searchFields?: ListTypeInfo['fields'][]
 
@@ -301,11 +291,11 @@ export type ListAdminUIConfig<ListTypeInfo extends BaseListTypeInfo> = {
   hideDelete?: MaybeSessionFunction<boolean, ListTypeInfo>
   listView?: {
     /**
-     * The columns(which refer to fields) that should be shown to users of the Admin UI.
-     * Users of the Admin UI can select different columns to show in the UI.
-     * @default the first three fields in the list
+     * Users can override these columns in the Admin UI.
+     * @default The label field followed by up to two other readable fields, excluding `id`.
      */
     initialColumns?: readonly ('id' | ListTypeInfo['fields'])[]
+    /** Populates the editable filters in the list view. */
     initialFilter?: MaybeSessionFunction<
       Omit<ListTypeInfo['inputs']['where'], 'AND' | 'OR' | 'NOT'>,
       ListTypeInfo
@@ -324,7 +314,8 @@ export type ListAdminUIConfig<ListTypeInfo extends BaseListTypeInfo> = {
     initialSort?: ListSortDescriptor<ListTypeInfo['fields']>
 
     // TODO: rename to initialItemsPerPage or initialPageSize?
-    pageSize?: number // default number of items to display per page on the list screen
+    /** @default The lower of 50 and the list’s GraphQL `maxTake` */
+    pageSize?: number
   }
 }
 
@@ -476,42 +467,30 @@ export type ListGraphQLConfig<ListTypeInfo extends BaseListTypeInfo> = {
    * @default empty
    */
   description?: string
-  /**
-   * The singular form of the list key to use in the generated GraphQL schema.
-   */
+  /** Name used for single-item queries and mutations, such as `user()` and `updateUser()`. */
   singular?: string
-  /**
-   * The plural form of the list key to use in the generated GraphQL schema.
-   */
+  /** Name used for multi-item queries and mutations, such as `users()` and `updateUsers()`. */
   plural?: string
-  /**
-   * The maximum value for the take parameter when querying this list
-   */
+  /** Set to `Infinity` for unlimited results. */
   maxTake?: number
+  /** Apollo [cache hints](https://www.apollographql.com/docs/apollo-server/performance/caching/#in-your-resolvers-dynamic) for GraphQL queries. */
   cacheHint?: ((args: CacheHintArgs<ListTypeInfo>) => CacheHint) | CacheHint
-  // Setting any of these values will remove the corresponding operations from the GraphQL schema.
-  // Queries:
-  //   'query.one':   Does item() exist, including singular relationships?
-  //   'query.many':  Does items() exist, including many relationships?
-  //   'query.count': Does itemsCount() exist, including relationship counts?
-  // Mutations:
-  //   'create': Does createItem/createItems exist? Does `create` exist on the RelationshipInput types?
-  //   'update': Does updateItem/updateItems exist?
-  //   'delete': Does deleteItem/deleteItems exist?
-  // If `true`, then everything will be omitted, including the output type. This makes it a DB only list,
-  // including from the point of view of relationships to this list.
-  //
-  // Default: undefined
+  /** Omits generated GraphQL operations. Set to `true` to omit all operations and the list’s output type, including relationships to the list. */
   omit?:
     | boolean
     | {
+        /** Omit all queries together, or opt out of single-item, multi-item, and count queries independently. */
         query?:
           | boolean
           | {
+              /** Omits single-item queries and singular relationship fields. */
               one: boolean
+              /** Omits multi-item queries and to-many relationship fields. */
               many: boolean
+              /** Omits count queries and relationship counts. */
               count: boolean
             }
+        /** Omits create mutations and the create input on relationships. */
         create?: boolean
         update?: boolean
         delete?: boolean
@@ -546,16 +525,19 @@ export type IdFieldConfig =
   | { kind: 'number'; type: 'Int' | 'BigInt' }
 
 export type ListDBConfig = {
-  /** Override the global `db.requireItemSelection` setting for this list. */
+  /**
+   * Requires callbacks that receive items to select fields with `selectItem`, `g.itemField`, or `g.fieldTypeOutput`.
+   * @default The global `db.requireItemSelection` setting
+   */
   requireItemSelection?: boolean
   /**
-   * The kind of id to use.
-   * @default { kind: "cuid" }
+   * ID field for this list. With `autoincrement`, PostgreSQL and MySQL also support `type: 'BigInt'`.
+   * @default The global `db.idField` setting
    */
   idField?: IdFieldConfig
   /**
-   * Specifies an alternative name name for the table to use, if you don't want
-   * the default (derived from the list key)
+   * Names the database table using [Prisma `@@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map-1).
+   * @default The list key
    */
   map?: string
   /**

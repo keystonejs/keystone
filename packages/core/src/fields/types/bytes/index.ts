@@ -38,23 +38,30 @@ export type BytesFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFiel
   ListTypeInfo,
   FieldTypeInfo
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
   graphql?: {
+    /**
+     * Custom GraphQL scalar for serializing and parsing byte values.
+     * @default Keystone’s `Bytes` scalar
+     */
     scalar?: GScalarType<Uint8Array, string>
   }
   validation?: {
     /**
-     * Makes the field disallow null values. It does not constrain the length of the value.
+     * Requires a value and rejects `null`. The minimum length defaults to one byte when this is set.
+     * @default false
      */
     isRequired?: boolean
-    /**
-     * Specifies the minimum and maximum length of the value in _bytes_. It does _not_ represent the length in the encoded form.
-     */
+    /** Minimum and maximum lengths of the raw value in bytes. */
     length?: { min?: number; max?: number }
   }
+  /** @default null */
   defaultValue?: Uint8Array | null
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
     /**

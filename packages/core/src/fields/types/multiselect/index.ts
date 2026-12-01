@@ -32,28 +32,32 @@ export type MultiselectFieldConfig<ListTypeInfo extends BaseListTypeInfo> = Comm
 > &
   (
     | {
-        /**
-         * When a value is provided as just a string, it will be formatted in the same way
-         * as field labels are to create the label.
-         */
+        /** Allowed values for the field. A string uses the human-readable form of the value as its label. An object lets you supply the Admin UI label explicitly. */
         options: readonly ({ label: string; value: string } | string)[]
         /**
-         * If `enum` is provided on SQLite, it will use an enum in GraphQL but a string in the database.
+         * Chooses whether GraphQL represents values as strings or enum values. Values are stored in a JSON array.
+         * @default `'string'`
          */
         type?: 'string' | 'enum'
+        /** @default An empty array for a non-nullable field. */
         defaultValue?: readonly string[] | null
       }
     | {
         options: readonly { label: string; value: number }[]
+        /** Uses integers in GraphQL and stores them in a JSON array. */
         type: 'integer'
+        /** @default An empty array for a non-nullable field. */
         defaultValue?: readonly number[] | null
       }
   ) & {
     ui?: {
+      /** @default `'select'` */
       displayMode?: 'checkboxes' | 'select'
     }
     db?: {
+      /** @default false */
       isNullable?: boolean
+      /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
       map?: string
       extendPrismaSchema?: (field: string) => string
     }

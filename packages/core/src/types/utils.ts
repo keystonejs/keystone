@@ -96,7 +96,9 @@ export function __getNames(listKey: string, list: KeystoneConfig['lists'][string
   }
 }
 
+/** Storage backend for uploaded files and images. Each operation receives the Keystone context for the request. */
 export type StorageStrategy<TypeInfo extends BaseKeystoneTypeInfo> = {
+  /** Writes the upload stream to storage using the supplied key and content type. */
   put(
     key: string,
     stream: Readable,
@@ -104,5 +106,6 @@ export type StorageStrategy<TypeInfo extends BaseKeystoneTypeInfo> = {
     context: KeystoneContext<TypeInfo>
   ): Promise<void>
   delete(key: string, context: KeystoneContext<TypeInfo>): Promise<void>
+  /** Returns the public or signed URL for the object. */
   url(key: string, context: KeystoneContext<TypeInfo>): MaybePromise<string>
 }

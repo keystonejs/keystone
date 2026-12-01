@@ -7,6 +7,10 @@ An `image` field represents an image file, i.e. `.jpg`, `.png`, `.webp`, or `.gi
 
 See [the Images and Files guide](../guides/images-and-files) for details on how to configure `storage` for the `image` field type.
 
+{% api symbol="@keystone-6/fields-media-multipart#image" /%}
+
+{% api symbol="@keystone-6/fields-media-multipart#ImageFieldConfig" /%}
+
 ```typescript
 import { config, list } from '@keystone-6/core';
 import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
@@ -43,7 +47,3 @@ export default config({
   /* ... */
 });
 ```
-
-Options:
-
-- `storage`(required): An object that defines how to upload (`put`), delete (`delete`) and get a URL to the file (`url`).

@@ -16,17 +16,33 @@ export type DecimalFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFi
   ListTypeInfo,
   SimpleFieldTypeInfo<'Decimal'>
 > & {
+  /** @default false */
   isIndexed?: boolean | 'unique'
+  /** Use a string to preserve decimal precision. */
   defaultValue?: string | null
   validation?: {
+    /**
+     * A required field uses a non-nullable column by default.
+     * @default false
+     */
     isRequired?: boolean
     min?: string
     max?: string
   }
+  /**
+   * Maximum total number of digits.
+   * @default 18
+   */
   precision?: number
+  /**
+   * Maximum number of digits after the decimal point.
+   * @default 4
+   */
   scale?: number
   db?: {
+    /** @default `false` when `validation.isRequired` is set, otherwise `true` */
     isNullable?: boolean
+    /** Names the database column using [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map). */
     map?: string
     extendPrismaSchema?: (field: string) => string
   }

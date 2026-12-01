@@ -37,7 +37,9 @@ export type ImageFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFiel
   ListTypeInfo,
   FieldTypeInfo
 > & {
+  /** See the [Images and Files guide](https://keystonejs.com/docs/guides/images-and-files) for how to configure storage. */
   storage: StorageStrategy<ListTypeInfo['all']>
+  /** The default uses a random identifier as the storage key. */
   transformName?: (originalFilename: string, extension: string) => MaybePromise<string>
   db?: {
     extendPrismaSchema?: (field: string) => string

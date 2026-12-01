@@ -6,11 +6,9 @@ description: "A reference of Keystone's cloudinaryImage field type, configuratio
 Upload images to your Cloudinary account via Keystone's Admin UI.
 Install `graphql-upload@17.1` and register its middleware on your GraphQL endpoint as shown below. If you set `graphql.path`, use that same path for the middleware.
 
-- `cloudinary`: Configuration for the connected Cloudinary account.
-  - `cloudName` - TODO
-  - `apiKey` - TODO
-  - `apiSecret` - TODO
-  - `folder` - TODO
+{% api symbol="@keystone-6/cloudinary#cloudinaryImage" /%}
+
+{% api symbol="@keystone-6/cloudinary/index#CloudinaryImageFieldConfig" /%}
 
 ```typescript
 import { config, list } from '@keystone-6/core';

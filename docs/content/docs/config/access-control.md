@@ -36,6 +36,8 @@ export default config({
 
 Keystone provides support for access control and filtering on a per-list basis.
 
+{% api symbol="@keystone-6/core/types#ListAccessControl" /%}
+
 There are three types of access control that can be configured on the `access` object:
 
 - [`operation`](#operation), functions that provide the `context` and `session` to help decide if a request should be granted access to the list; this happens prior to any GraphQL query being executed.
@@ -291,6 +293,8 @@ List-level access control functions are passed a collection of arguments which c
 | `item`      | The existing item being updated/deleted in `update` and `delete` operations. (Item level only)                |
 
 ## Field Access Control
+
+{% api symbol="@keystone-6/core/types#FieldAccessControl" /%}
 
 Keystone also allows you to set up access control on a per-field basis.
 Rules can be set for `read`, `create` and `update` operations.

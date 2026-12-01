@@ -8,62 +8,21 @@ In GraphQL, a [`context`](https://graphql.org/learn/execution/#root-fields-resol
 Keystone makes a `Context` object available as the context of all resolvers in the system.
 The APIs provided by the `Context` object can be used to write the business logic for things like [access control](../guides/auth-and-access-control), [hooks](../guides/hooks), [testing](../guides/testing) and GraphQL [schema extensions](../guides/schema-extension).
 
-The `Context` object has the following properties, which are documented below.
+For a context typed for your project, import `Context` from `generated/keystone/types`.
 
-```typescript
-import type { Context } from './generated/keystone/types'
-
-const context = {
-  // Database API
-  db,
-
-  // HTTP headers
-  req,
-  res,
-
-  // Session API
-  session,
-
-  // GraphQL helpers
-  graphql: {
-    schema,
-    run,
-    raw,
-  },
-
-  // New context creators
-  sudo,
-  internal,
-  withHeaders,
-  withSession,
-
-  // Transactions
-  transaction,
-
-  // Raw Prisma access
-  prisma,
-}
-```
+{% api symbol="@keystone-6/core/types#KeystoneContext" /%}
 
 ### HTTP headers
 
-`req`: A WHATWG [`Headers`](https://developer.mozilla.org/en-US/docs/Web/API/Headers) object containing the incoming request headers.
-
-`res`: A WHATWG `Headers` object for outgoing response headers. It can be undefined for read-only contexts.
+Use the WHATWG [`Headers`](https://developer.mozilla.org/en-US/docs/Web/API/Headers) methods to read `context.req` and update `context.res`.
 
 ### Database API
 
-`db`: The [Database API](./db-items), which can be used to perform CRUD operations against your GraphQL API and return database objects suitable for return from mutations in [schema extensions](../guides/schema-extension).
+See the [Database API](./db-items) for usage examples.
 
 ### GraphQL helpers
 
-`graphql.schema`: The [GraphQL Schema](https://graphql.org/graphql-js/type/#graphqlschema) object, which can be used directly, or via `graphql.raw` and `graphql.run`.
-
-`graphql.run` executes a GraphQL operation and returns `data`. If any errors occur, the first error is thrown.
-
-`graphql.raw` returns the GraphQL [`ExecutionResult`](https://graphql.org/graphql-js/execution/), including `data` and `errors`.
-
-Both helpers take `{ query, variables }` and execute the operation with the current context.
+{% api symbol="@keystone-6/core/types#KeystoneGraphQLAPI" /%}
 
 #### Typed GraphQL documents {% #typed-graphql-documents %}
 
@@ -94,24 +53,13 @@ GraphQL strings and plain [`DocumentNode`](https://graphql.org/graphql-js/langua
 
 ### Session API
 
-If you configure your Keystone system with session management then you will have access to the following properties.
-See the [`getSession` API](../config/session) for more details.
-
-`session`: The current session data object.
+See the [Session API](../config/session) for how to define your application’s session type.
 
 ### New context creators
 
 Keystone applies access control using the current context and its session. The following functions create a new `Context` with different settings.
 
-`sudo()`: Returns a new `Context` that bypasses Keystone access control.
-
-`internal()`: A function which returns a new `Context` object that bypasses `graphql.omit` on lists and fields, allowing you to query and mutate data that is otherwise omitted from the GraphQL API.
-
-`withHeaders(req, res?)`: Creates a context from WHATWG `Headers` and loads its session using `getSession`. Request headers are cloned; response headers are shared with the returned context and its derived contexts. Omitting `res` creates a read-only context for response headers, so session cookies cannot be set.
-
 Keystone's built-in server copies outgoing headers to the HTTP response automatically. In custom integrations, supply a mutable `Headers` object as `res` and copy its contents to response headers before sending the response. Preserve separate `Set-Cookie` values with `res.getSetCookie()` rather than combining them into one header.
-
-`withSession(newSession)`: A function which returns a new `Context` object with the `.session` object replaced by the `newSession` argument.
 
 ### Database access
 
