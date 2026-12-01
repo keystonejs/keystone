@@ -224,6 +224,35 @@ export function relationshipFilterAccess(
   }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function hasUndefined(value: unknown): boolean {
+  if (value === undefined) return true
+  if (Array.isArray(value)) return value.some(hasUndefined)
+  if (isPlainObject(value)) return Object.values(value).some(hasUndefined)
+  return false
+}
+
+// GraphQL input coercion drops undefined object fields. For id filters this would make
+// an access filter such as { id: { in: undefined } } equivalent to { id: {} }, which
+// matches every item. Replace undefined id operands with null so the id filter resolver
+// treats them as unsatisfiable.
+function normalizeUndefinedIdFilters(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeUndefinedIdFilters)
+  if (!isPlainObject(value)) return value
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, fieldValue]) => [
+      key,
+      key === 'id' && hasUndefined(fieldValue) ? null : normalizeUndefinedIdFilters(fieldValue),
+    ])
+  )
+}
+
 async function getAccessFilters<Kind extends QueryOperationKind>(
   list: InitialisedList,
   context: KeystoneContext,
@@ -263,7 +292,11 @@ async function getAccessFilters<Kind extends QueryOperationKind>(
 
     const schema = context.sudo().graphql.schema
     const whereInput = assertInputObjectType(schema.getType(list.graphql.names.whereInputName))
-    const result = coerceAndValidateForGraphQLInput(schema, whereInput, filters)
+    const result = coerceAndValidateForGraphQLInput(
+      schema,
+      whereInput,
+      normalizeUndefinedIdFilters(filters)
+    )
     if (result.kind !== 'valid') throw result.error
     input = result.value
   } catch (error: any) {

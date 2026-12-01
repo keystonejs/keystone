@@ -72,8 +72,11 @@ function resolveInput(
   input: Exclude<InferValueFromArg<typeof filterArg>, undefined>,
   parseId: (x: IDType) => unknown
 ) {
+  // The ID field is required, so a null filter can never match an item. Returning an
+  // empty filter would be interpreted by Prisma as no filter at all, matching every item.
+  if (input === null) return { in: [] }
+
   const where: any = {}
-  if (input === null) return where
 
   for (const key of ['equals', 'gt', 'gte', 'lt', 'lte'] as const) {
     const value = input[key]
@@ -83,7 +86,14 @@ function resolveInput(
 
   for (const key of ['in', 'notIn'] as const) {
     const value = input[key]
-    if (!Array.isArray(value)) continue
+    if (value === undefined) continue
+
+    // A null list cannot be coerced to IDs. Treat both membership and non-membership
+    // over null as matching nothing rather than dropping the filter.
+    if (value === null) {
+      where.in = []
+      continue
+    }
 
     where[key] = value.map(x => parseId(x))
   }
