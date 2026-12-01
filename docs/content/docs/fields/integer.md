@@ -9,27 +9,4 @@ An `integer` field represents a 32 bit signed integer value.
 
 {% api symbol="@keystone-6/core/fields#IntegerFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { integer } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: integer({
-          defaultValue: 0,
-          db: { map: 'my_integer' },
-          validation: {
-            isRequired: true,
-          },
-          isIndexed: 'unique',
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="integer" adminPath="/stocks" liveCollapsed=true /%}

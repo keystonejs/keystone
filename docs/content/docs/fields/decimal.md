@@ -9,31 +9,6 @@ A `decimal` field represents a decimal value.
 
 {% api symbol="@keystone-6/core/fields#DecimalFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { decimal } from '@keystone-6/core/fields';
+This example uses PostgreSQL. Keystone’s `decimal` field is unavailable on SQLite.
 
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: decimal({
-          defaultValue: '3.142',
-          precision: 12,
-          scale: 3,
-          db: { map: 'my_decimal' },
-          validation: {
-            isRequired: true,
-            max: '10000',
-            min: '2',
-          },
-          isIndexed: 'unique',
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="decimal" view="schema" /%}

@@ -6,9 +6,19 @@ import Markdoc, {
 } from '@markdoc/markdoc'
 import slugify from '@sindresorhus/slugify'
 import type { ApiDefinition } from '../lib/api-reference/types.ts'
+import {
+  playgroundAdminPath,
+  playgroundId,
+  playgroundKey,
+  playgroundViews,
+  type PlaygroundCode,
+} from '../lib/playground.ts'
 
 export type Pages = Map<string, { ids: Set<string> }>
-export type ApiMarkdocConfig = Config & { apiDefinitions?: Record<string, ApiDefinition> }
+export type DocsMarkdocConfig = Config & {
+  apiDefinitions?: Record<string, ApiDefinition>
+  playgrounds?: Map<string, PlaygroundCode>
+}
 
 export const baseMarkdocConfig: Config = {
   // an empty variables object makes Markdoc validate against missing variables
@@ -26,10 +36,29 @@ export const baseMarkdocConfig: Config = {
         symbol: { type: String, required: true, matches: /^@keystone-6\/[^#]+#[^#]+$/ },
         canonical: { type: Boolean, render: false },
       },
-      transform(node, config: ApiMarkdocConfig) {
+      transform(node, config: DocsMarkdocConfig) {
         const { symbol } = node.transformAttributes(config)
         const definition = config.apiDefinitions?.[symbol]
         return new Markdoc.Tag(this.render, definition ? { symbol, definition } : { symbol })
+      },
+    },
+    playground: {
+      render: 'Playground',
+      selfClosing: true,
+      attributes: {
+        example: { type: String, required: true, matches: playgroundId },
+        view: { type: String, matches: ['', ...Object.keys(playgroundViews)] },
+        adminPath: { type: String, matches: playgroundAdminPath },
+        liveCollapsed: { type: Boolean },
+      },
+      transform(node, config: DocsMarkdocConfig) {
+        const attributes = node.transformAttributes(config)
+        const { example, view, adminPath } = attributes
+        if (adminPath && !playgroundAdminPath.test(adminPath)) {
+          throw new Error(`The playground adminPath must be an Admin UI route: ${adminPath}`)
+        }
+        const code = config.playgrounds?.get(playgroundKey(example, view))
+        return new Markdoc.Tag(this.render, { ...attributes, code })
       },
     },
     emoji: {

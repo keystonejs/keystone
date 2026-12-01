@@ -13,53 +13,7 @@ This configuration option takes an object with field names as keys, and configur
 This document covers the different field types which are available and the configuration options they accept.
 To see how to access fields in the GraphQL API please see the [GraphQL API](../graphql/overview) docs.
 
-```typescript
-import { config, list } from '@keystone-6/core'
-import {
-  // Scalar types
-  bytes,
-  checkbox,
-  integer,
-  bigInt,
-  json,
-  float,
-  decimal,
-  select,
-  multiselect,
-  text,
-  timestamp,
-  calendarDay,
-
-  // Relationship type
-  relationship,
-
-  // Virtual type
-  virtual,
-} from '@keystone-6/core/fields'
-import { password } from '@keystone-6/auth'
-
-// File types
-import { file, image } from '@keystone-6/fields-media-multipart'
-
-// Complex types
-import { document } from '@keystone-6/fields-document'
-import { cloudinaryImage } from '@keystone-6/cloudinary'
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: text({
-          /* ... */
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-})
-```
+{% playground example="notes" view="schema" /%}
 
 ## Common configuration
 

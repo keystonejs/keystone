@@ -1,0 +1,10 @@
+query Tasks {
+  tasks(orderBy: { id: asc }) {
+    id
+    label
+    isComplete
+    assignedTo {
+      name
+    }
+  }
+}

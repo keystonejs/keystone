@@ -12,31 +12,4 @@ where the GraphQL type will be an enum but it will be represented as a string in
 
 {% api symbol="@keystone-6/core/fields#SelectFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { select } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: select({
-          type: 'enum',
-          options: [
-            { label: '...', value: '...' },
-            /* ... */
-          ],
-          defaultValue: '...',
-          db: { map: 'my_select' },
-          validation: { isRequired: true, },
-          isIndexed: 'unique',
-          ui: { displayMode: 'select' },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="select" adminPath="/tickets" liveCollapsed=true /%}

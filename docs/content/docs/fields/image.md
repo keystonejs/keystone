@@ -11,39 +11,6 @@ See [the Images and Files guide](../guides/images-and-files) for details on how 
 
 {% api symbol="@keystone-6/fields-media-multipart#ImageFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
-import { image } from '@keystone-6/fields-media-multipart';
-import fs from 'node:fs/promises';
+This example stores uploads on the server. See [images and files](../guides/images-and-files) for multipart middleware and serving the uploads.
 
-export default config({
-  server: {
-    extendExpressApp(app) {
-      app.use('/api/graphql', graphqlUploadExpress({ maxFileSize: 10 * 1024 * 1024, maxFiles: 10 }));
-    },
-  },
-  lists: {
-    SomeListName: list({
-      fields: {
-        avatar: image({
-          storage: {
-            async put(key, stream) {
-              await fs.writeFile(`public/files/${key}`, stream)
-            },
-            async delete(key) {
-              await fs.unlink(`public/files/${key}`)
-            },
-            url(key) {
-              return `http://localhost:3000/files/${key}`
-            },
-          },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="image" view="schema" /%}

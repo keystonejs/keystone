@@ -12,28 +12,4 @@ Unlike the `select` field, the `type` will not change the database type, `multis
 
 {% api symbol="@keystone-6/core/fields#MultiselectFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { multiselect } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: multiselect({
-          type: 'enum',
-          options: [
-            { label: '...', value: '...' },
-            /* ... */
-          ],
-          defaultValue: ['...'],
-          db: { map: 'my_multiselect' },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="multiselect" adminPath="/tickets" liveCollapsed=true /%}

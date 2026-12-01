@@ -12,25 +12,4 @@ On SQLite this is represented as a string.
 
 {% api symbol="@keystone-6/core/fields#CalendarDayFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { calendarDay } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: calendarDay({
-          defaultValue: '1970-01-01',
-          db: { map: 'my_date' },
-          validation: { isRequired: true },
-          isIndexed: 'unique',
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="calendarday" adminPath="/events" liveCollapsed=true /%}

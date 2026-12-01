@@ -12,27 +12,4 @@ Javascript `BigInt`s are used since [integers in Javascript are unsafe beyond 2{
 
 {% api symbol="@keystone-6/core/fields#BigIntFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { bigInt } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: bigInt({
-          defaultValue: 0n,
-          db: { map: 'my_bigint' },
-          validation: {
-            isRequired: true,
-          },
-          isIndexed: 'unique',
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="bigint" adminPath="/counters" liveCollapsed=true /%}

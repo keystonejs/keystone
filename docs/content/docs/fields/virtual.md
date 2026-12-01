@@ -10,28 +10,4 @@ See the [virtual fields guide](../guides/virtual-fields) for details on how to u
 
 {% api symbol="@keystone-6/core/fields#VirtualFieldConfig" /%}
 
-```typescript
-import { config, createSchema, g, list } from '@keystone-6/core';
-import { virtual } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: virtual({
-          field: g.field({
-            type: g.String,
-            args: { something: g.arg({ type: g.Int }) },
-            resolve(item, args, context, info) {
-
-            }
-          })
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="virtual" adminPath="/people" liveCollapsed=true /%}

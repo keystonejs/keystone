@@ -6,42 +6,10 @@ description: 'Reference docs for Keystone’s Lists API, which defines the data 
 The `lists` property of the [system configuration](./config) object is where you define the data model, or schema, of your Keystone system.
 It accepts an object with list names as keys, and `list()` configurations as values.
 
-```typescript
-import { config, list } from '@keystone-6/core'
+The example below defines `Task` and `Person` lists. Explore the Admin UI, inspect the generated schemas, or query and update the sample data in GraphiQL.
 
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        /* ... */
-      },
-      actions: {
-        /* ... */
-      },
-      access: {
-        /* ... */
-      },
-      ui: {
-        /* ... */
-      },
-      hooks: {
-        /* ... */
-      },
-      graphql: {
-        /* ... */
-      },
-      db: {
-        /* ... */
-      },
-      isSingleton: false,
-    }),
-    /* ... */
-  },
-  /* ... */
-})
-```
+{% playground example="tasks" adminPath="/tasks" /%}
 
-This document will explain the configuration options which can be used with the `list()` function.
 
 {% api symbol="@keystone-6/core#list" /%}
 
@@ -52,25 +20,7 @@ This document will explain the configuration options which can be used with the 
 The `fields` option defines the names, types, and configuration of the fields in the list.
 This configuration option takes an object with field names as keys and configured field types as values.
 
-```typescript
-import { config, list } from '@keystone-6/core'
-import { text } from '@keystone-6/core/fields'
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: text({
-          /* ... */
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-})
-```
+{% playground example="notes" view="schema" /%}
 
 For full details on the available field types and their configuration options please see the [Fields API](../fields/overview).
 

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["DOM", "DOM.Iterable", "ESNext", "WebWorker"]
+  },
+  "include": ["build.ts", "prisma.config.ts", "scenarios", "src"],
+  "exclude": ["node_modules"]
+}

@@ -6,6 +6,7 @@ import { creditCardIcon } from '@keystar/ui/icon/icons/creditCardIcon'
 
 import { emoji, hint } from './keystatic/content-components.tsx'
 import { gradientSelector } from './keystatic/gradient-selector.ts'
+import { playgroundViews } from './lib/playground.ts'
 
 export default config({
   storage: {
@@ -46,6 +47,25 @@ export default config({
             },
           },
           components: {
+            playground: block({
+              label: 'Keystone example',
+              schema: {
+                example: fields.text({ label: 'Example ID', validation: { isRequired: true } }),
+                adminPath: fields.text({ label: 'Starting Admin UI path' }),
+                liveCollapsed: fields.checkbox({
+                  label: 'Collapse the live views',
+                  defaultValue: false,
+                }),
+                view: fields.select({
+                  label: 'View',
+                  options: [
+                    { label: 'All views', value: '' },
+                    ...Object.entries(playgroundViews).map(([value, label]) => ({ value, label })),
+                  ],
+                  defaultValue: '',
+                }),
+              },
+            }),
             api: block({
               label: 'API Definition',
               schema: {

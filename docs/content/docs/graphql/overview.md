@@ -30,130 +30,13 @@ For example, to disable these features irrespective of the `NODE_ENV` environmen
 
 ## Example
 
-Consider the following system definition:
+The generated API takes its query and mutation names from the lists in your Keystone schema. This is the generated GraphQL schema for the `Task` and `Person` lists from the [Lists API example](../config/lists).
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { text } from '@keystone-6/core/fields';
+{% playground example="tasks" view="graphql" /%}
 
-export default config({
-  lists: {
-    User: list({ fields: { name: text() } }),
-  },
-  /* ... */
-});
-```
+{% playground example="tasks" view="graphiql" liveCollapsed=true /%}
 
-This system will generate the following GraphQL API.
-
-**Note:** The names and types of the generated queries and mutations are based on the names of the lists and fields in the system config.
-
-```graphql
-type Query {
-  users(
-    where: UserWhereInput! = {}
-    orderBy: [UserOrderByInput!]! = []
-    take: Int
-    skip: Int! = 0
-  ): [User!]
-  user(where: UserWhereUniqueInput!): User
-  usersCount(where: UserWhereInput! = {}): Int
-}
-
-type User {
-  id: ID!
-  name: String
-}
-
-input UserWhereUniqueInput {
-  id: ID
-}
-
-input UserWhereInput {
-  AND: [UserWhereInput!]
-  OR: [UserWhereInput!]
-  NOT: [UserWhereInput!]
-  id: IDFilter
-  name: StringNullableFilter
-}
-
-input IDFilter {
-  equals: ID
-  in: [ID!]
-  notIn: [ID!]
-  lt: ID
-  lte: ID
-  gt: ID
-  gte: ID
-  not: IDFilter
-}
-
-input StringNullableFilter {
-  equals: String
-  in: [String!]
-  notIn: [String!]
-  lt: String
-  lte: String
-  gt: String
-  gte: String
-  contains: String
-  startsWith: String
-  endsWith: String
-  mode: QueryMode
-  not: NestedStringNullableFilter
-}
-
-enum QueryMode {
-  default
-  insensitive
-}
-
-input NestedStringNullableFilter {
-  equals: String
-  in: [String!]
-  notIn: [String!]
-  lt: String
-  lte: String
-  gt: String
-  gte: String
-  contains: String
-  startsWith: String
-  endsWith: String
-  not: NestedStringNullableFilter
-}
-
-input UserOrderByInput {
-  id: OrderDirection
-  name: OrderDirection
-}
-
-enum OrderDirection {
-  asc
-  desc
-}
-
-type Mutation {
-  createUser(data: UserCreateInput!): User
-  createUsers(data: [UserCreateInput!]!): [User]
-  updateUser(where: UserWhereUniqueInput!, data: UserUpdateInput!): User
-  updateUsers(data: [UserUpdateArgs!]!): [User]
-  deleteUser(where: UserWhereUniqueInput!): User
-  deleteUsers(where: [UserWhereUniqueInput!]!): [User]
-}
-
-input UserUpdateInput {
-  name: String
-}
-
-input UserUpdateArgs {
-  where: UserWhereUniqueInput!
-  data: UserUpdateInput!
-}
-
-input UserCreateInput {
-  name: String
-}
-```
+The operation examples below use a list named `User`.
 
 ### Queries
 

@@ -10,33 +10,6 @@ Install `graphql-upload@17.1` and register its middleware on your GraphQL endpoi
 
 {% api symbol="@keystone-6/cloudinary/index#CloudinaryImageFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
-import { cloudinaryImage } from '@keystone-6/cloudinary';
+This example requires Cloudinary credentials and multipart upload middleware on the server.
 
-export default config({
-  server: {
-    extendExpressApp(app) {
-      app.use('/api/graphql', graphqlUploadExpress({ maxFileSize: 10 * 1024 * 1024, maxFiles: 10 }));
-    },
-  },
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: cloudinaryImage({
-          cloudinary: {
-            cloudName: process.env.CLOUDINARY_CLOUD_NAME,
-            apiKey: process.env.CLOUDINARY_API_KEY,
-            apiSecret: process.env.CLOUDINARY_API_SECRET,
-            folder: process.env.CLOUDINARY_API_FOLDER,
-          },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="cloudinaryimage" view="schema" /%}

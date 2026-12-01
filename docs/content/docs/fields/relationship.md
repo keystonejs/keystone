@@ -11,36 +11,7 @@ Read our [relationships guide](../guides/relationships) for details on Keystoneâ
 
 {% api symbol="@keystone-6/core/fields#RelationshipFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { relationship } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: relationship({
-          ref: 'Post.author',
-          many: false,
-          db: {
-            foreignKey: {
-              map: 'foreign_id',
-            },
-          },
-          ui: {
-            hideCreate: false,
-            displayMode: 'select',
-            labelField: 'name',
-          },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="relationship" adminPath="/posts" liveCollapsed=true /%}
 
 ## GraphQL
 

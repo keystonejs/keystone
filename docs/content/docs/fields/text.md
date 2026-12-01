@@ -9,26 +9,6 @@ A `text` field represents a string value.
 
 {% api symbol="@keystone-6/core/fields#TextFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { text } from '@keystone-6/core/fields';
+Create a note in the Admin UI to try a single-line `title` field and a `body` field displayed as a textarea.
 
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: text({
-          defaultValue: '...',
-          db: { map: 'my_text', nativeType: 'VarChar(40)' },
-          validation: { isRequired: true },
-          isIndexed: 'unique',
-          ui: { displayMode: 'textarea' },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="notes" adminPath="/notes/create" liveCollapsed=true /%}

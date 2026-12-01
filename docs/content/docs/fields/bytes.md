@@ -9,23 +9,4 @@ A `bytes` field represents binary data as a `Uint8Array` in JavaScript.
 
 {% api symbol="@keystone-6/core/fields#BytesFieldConfig" /%}
 
-```typescript
-import { config, list } from '@keystone-6/core';
-import { bytes } from '@keystone-6/core/fields';
-
-export default config({
-  lists: {
-    SomeListName: list({
-      fields: {
-        someFieldName: bytes({
-          validation: { length: { max: 1024 } },
-          db: { map: 'my_bytes' },
-        }),
-        /* ... */
-      },
-    }),
-    /* ... */
-  },
-  /* ... */
-});
-```
+{% playground example="bytes" adminPath="/packets" liveCollapsed=true /%}

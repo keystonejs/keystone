@@ -95,3 +95,21 @@ You can provide the two lists in any order
 ```
 
 You can only include one set of collapse ranges and one set of highlight lines.
+
+## Interactive examples
+
+Create `examples/docs-playground/scenarios/<id>/schema.ts` and export a `lists` object. A schema file is enough to run the example. Add `seed.sql` to populate the example’s in-memory SQLite database or `query.graphql` to prefill GraphiQL.
+
+Insert the example in any docs page with a Markdoc tag:
+
+```markdoc
+{% playground example="notes" adminPath="/notes/create" liveCollapsed=true /%}
+```
+
+The first tab group shows the Keystone source with Twoslash type hovers and the generated Prisma and GraphQL schemas. The second group shows the Admin UI and GraphiQL. Set `liveCollapsed=true` to load the live views after the reader opens them. To show one view, set `view` to `schema`, `admin`, `prisma`, `graphql`, or `graphiql`.
+
+Set `adminPath` to open the Admin UI on a specific route. Add `// docs:start` and `// docs:end` on their own lines to display only the code between them. Put `// docs:highlight` above a line to highlight it. The rendered snippet hides these comments.
+
+For an example that requires Node APIs or external services, export `browser = false` and use a source or generated schema view. Export `database = 'postgresql'` for a PostgreSQL schema example.
+
+The docs builds generate the schemas and check the examples with TypeScript before publishing the playgrounds. Run `node examples/docs-playground/build.ts` from the repository root after editing an example, or add `--check` to generate and type-check without building the browser bundles.

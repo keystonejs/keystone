@@ -6,6 +6,19 @@ import { Highlight, Prism, type LineOutputProps, type TokenOutputProps } from 'p
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import theme from '../../lib/prism-theme.ts'
+import type { PlaygroundSnippet } from '../../lib/playground.ts'
+
+Prism.languages.prisma = {
+  comment: /\/\/[^\n]*/,
+  string: { pattern: /"(?:\\.|[^"\\\n])*"/, greedy: true },
+  'class-name': { pattern: /(\b(?:model|enum|type|view)\s+)\w+/, lookbehind: true },
+  keyword: /\b(?:datasource|generator|model|enum|type|view)\b/,
+  builtin: /\b(?:BigInt|Boolean|Bytes|DateTime|Decimal|Float|Int|Json|String|Unsupported)\b/,
+  function: /@@?[\w.]+|\b\w+(?=\()/,
+  boolean: /\b(?:true|false)\b/,
+  number: /\b\d+(?:\.\d+)?\b/,
+  punctuation: /[{}[\](),?]/,
+}
 
 type Range = { start: number; end: number }
 type CollapseRange = Range & { isCollapsed: boolean }
@@ -91,20 +104,49 @@ export function CodeBlock(props: { children: string; className?: string }) {
   return <InlineCode {...props} />
 }
 
-export function Code({ children, className }: { children: string; className?: string }) {
+export function Code({
+  children,
+  className,
+  hovers,
+}: {
+  children: string
+  className?: string
+  hovers?: PlaygroundSnippet['hovers']
+}) {
   const { language, highlightRanges, collapseRanges } = useMemo(
     () => parseClassName(className),
     [className]
   )
 
   const [collapseState, updateCollapseState] = useState<CollapseRange[]>(collapseRanges)
+  const [preview, setPreview] = useState<{
+    type: string
+    left: number
+    top: number
+    above: boolean
+  }>()
+  function showType(element: HTMLElement, type: string) {
+    const rect = element.getBoundingClientRect()
+    const above = window.innerHeight - rect.bottom < 170
+    setPreview({
+      type,
+      above,
+      left: Math.max(12, Math.min(rect.left, window.innerWidth - 430)),
+      top: above ? rect.top - 6 : rect.bottom + 6,
+    })
+  }
 
   useEffect(() => {
     updateCollapseState(collapseRanges)
   }, [collapseRanges])
 
   return (
-    <Highlight prism={Prism} code={children.trim()} language={language} theme={theme}>
+    <Highlight
+      prism={Prism}
+      code={hovers ? children.trimEnd() : children.trim()}
+      language={language}
+      theme={theme}
+    >
       {({ className, style, tokens: tokens, getLineProps, getTokenProps }) => {
         return (
           <div
@@ -146,6 +188,8 @@ export function Code({ children, className }: { children: string; className?: st
               // Need to extract the key from lineProps, React not happy about spreading a key on an element
               const lineProps = getLineProps({ line, key: i })
               const { key, ...restLineProps } = lineProps
+              const lineHovers = hovers?.filter(hover => hover.line === i)
+              let column = 0
               return (
                 <div
                   key={i}
@@ -153,11 +197,11 @@ export function Code({ children, className }: { children: string; className?: st
                   css={{
                     ...(findRange(highlightRanges, i) && {
                       backgroundColor: 'var(--info-bg)',
-                      margin: '0 -1.1em',
-                      padding: '0 1.1em',
+                      margin: '0 calc(-1 * var(--code-block-padding, 1.1em))',
+                      padding: '0 var(--code-block-padding, 1.1em)',
                       borderLeft: '3px solid var(--info)',
-                      marginRight: '-1.0em',
-                      paddingLeft: 'calc(1.1em - 3px)',
+                      marginRight: 'calc(-1 * var(--code-block-padding, 1em))',
+                      paddingLeft: 'calc(var(--code-block-padding, 1.1em) - 3px)',
                     }),
                     ':before': {
                       content: `"${i + 1}"`,
@@ -174,12 +218,83 @@ export function Code({ children, className }: { children: string; className?: st
 
                     // Need to extract the key from lineProps, React not happy about spreading a key on an element
                     const tokenProps = getTokenProps({ token, key })
-                    const { key: k, ...restTokenProps } = tokenProps
-                    return <span key={key} {...restTokenProps} />
+                    const { key: k, children: text, ...restTokenProps } = tokenProps
+                    const start = column
+                    column += token.content.length
+                    const annotations = lineHovers?.filter(
+                      hover => hover.character >= start && hover.character + hover.length <= column
+                    )
+                    if (annotations?.length) {
+                      let offset = 0
+                      const parts = annotations.map(({ character, length, text: type }) => {
+                        const from = character - start
+                        const prefix = token.content.slice(offset, from)
+                        offset = from + length
+                        return (
+                          <span key={character}>
+                            {prefix}
+                            <span
+                              tabIndex={0}
+                              aria-description={type}
+                              css={{
+                                cursor: 'help',
+                                textDecoration: 'underline dotted',
+                                textUnderlineOffset: '0.2em',
+                              }}
+                              onMouseEnter={event => showType(event.currentTarget, type)}
+                              onMouseLeave={() => setPreview(undefined)}
+                              onFocus={event => showType(event.currentTarget, type)}
+                              onBlur={() => setPreview(undefined)}
+                              onKeyDown={event => {
+                                if (event.key === 'Escape') setPreview(undefined)
+                              }}
+                            >
+                              {token.content.slice(from, offset)}
+                            </span>
+                          </span>
+                        )
+                      })
+                      return (
+                        <span key={key} {...restTokenProps}>
+                          {parts}
+                          {token.content.slice(offset)}
+                        </span>
+                      )
+                    }
+                    return (
+                      <span key={key} {...restTokenProps}>
+                        {text}
+                      </span>
+                    )
                   })}
                 </div>
               )
             })}
+            {preview && (
+              <div
+                role="tooltip"
+                style={{ left: preview.left, top: preview.top }}
+                css={{
+                  position: 'fixed',
+                  zIndex: 10,
+                  transform: preview.above ? 'translateY(-100%)' : undefined,
+                  maxWidth: 'min(26rem, calc(100vw - 24px))',
+                  maxHeight: '10rem',
+                  overflow: 'hidden',
+                  padding: '0.625rem',
+                  color: 'var(--text)',
+                  background: 'var(--app-bg)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 6,
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  pointerEvents: 'none',
+                  userSelect: 'none',
+                }}
+              >
+                {preview.type}
+              </div>
+            )}
           </div>
         )
       }}

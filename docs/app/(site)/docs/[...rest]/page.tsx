@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import Markdoc, { type Tag } from '@markdoc/markdoc'
 
 import { reader } from '../../../../keystatic/reader.ts'
-import { baseMarkdocConfig, type ApiMarkdocConfig } from '../../../../markdoc/config.ts'
+import { baseMarkdocConfig, type DocsMarkdocConfig } from '../../../../markdoc/config.ts'
 import { groupApiModules } from '../../../../markdoc/api-modules.ts'
 import { extractHeadings } from '../../../../markdoc/headings.ts'
 import PageClient from './page-client.tsx'
@@ -12,6 +12,8 @@ import { DocsLayout } from '../../../../components/docs/DocsLayout.tsx'
 import { ApiReferencePage } from '../../../../components/docs/ApiReferencePage.tsx'
 import { readApiIndex, readInlineApis } from '../../../../lib/api-reference/read.ts'
 import { apiReferenceSlug } from '../../../../lib/api-reference/types.ts'
+import { readPlayground } from '../../../../lib/read-playground.ts'
+import { playgroundKey } from '../../../../lib/playground.ts'
 
 export type Document = NonNullable<
   Pick<
@@ -34,10 +36,20 @@ export default async function DocPage({ params }) {
   })
   if (!doc) return notFound()
 
-  const hasApiTag = Array.from(doc.content.node.walk()).some(node => node.tag === 'api')
-  const markdocConfig: ApiMarkdocConfig = {
+  const nodes = Array.from(doc.content.node.walk())
+  const hasApiTag = nodes.some(node => node.tag === 'api')
+  const playgrounds = await Promise.all(
+    nodes
+      .filter(node => node.tag === 'playground')
+      .map(async node => {
+        const { example, view } = node.attributes
+        return [playgroundKey(example, view), await readPlayground(example, view)] as const
+      })
+  )
+  const markdocConfig: DocsMarkdocConfig = {
     ...baseMarkdocConfig,
     apiDefinitions: hasApiTag ? await readInlineApis(slug) : undefined,
+    playgrounds: new Map(playgrounds),
   }
   const transformedDoc: Document = {
     ...doc,
