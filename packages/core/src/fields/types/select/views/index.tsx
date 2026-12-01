@@ -35,7 +35,7 @@ export function Field(props: FieldProps<typeof controller>) {
   const isNullable = !isRequired
   const isNull = isNullable && value.value?.value == null
   const isInvalid = !validate(value, isRequired)
-  const isReadOnly = onChange == null
+  const isDisabled = onChange == null
   const errorMessage =
     isInvalid && (isDirty || forceValidation) ? `${field.label} is required.` : undefined
 
@@ -77,7 +77,7 @@ export function Field(props: FieldProps<typeof controller>) {
             description={field.description}
             errorMessage={errorMessage}
             isDisabled={isNull}
-            isReadOnly={isReadOnly}
+            isReadOnly={isDisabled}
             isRequired={isRequired}
             items={field.options}
             onChange={onSelectionChange}
@@ -93,8 +93,7 @@ export function Field(props: FieldProps<typeof controller>) {
             label={field.label}
             description={field.description}
             errorMessage={errorMessage}
-            isDisabled={isNull}
-            isReadOnly={isReadOnly}
+            isDisabled={isNull || isDisabled}
             isRequired={isRequired}
             onChange={onSelectionChange}
             // maintain the previous value when set to null in aid of continuity
@@ -115,8 +114,7 @@ export function Field(props: FieldProps<typeof controller>) {
             label={field.label}
             description={field.description}
             errorMessage={errorMessage}
-            isDisabled={isNull}
-            isReadOnly={isReadOnly}
+            isDisabled={isNull || isDisabled}
             isRequired={isRequired}
             items={field.options}
             onSelectionChange={onSelectionChange}
@@ -138,7 +136,7 @@ export function Field(props: FieldProps<typeof controller>) {
       isAllowed={!isRequired}
       autoFocus={isNull && autoFocus}
       label={field.label}
-      isReadOnly={isReadOnly}
+      isReadOnly={isDisabled}
       isNull={isNull}
       onChange={onNullChange}
     >

@@ -35,6 +35,7 @@ export function Field(props: FieldProps<typeof controller>) {
   const { autoFocus, field, forceValidation = false, onChange, value, isRequired } = props
   const foreignList = useList(field.refListKey)
   const [dialogIsOpen, setDialogOpen] = useState(false)
+  const [hasBlurredReadOnlySingle, setHasBlurredReadOnlySingle] = useState(false)
   const description = field.description || undefined
   const isReadOnly = onChange === undefined
   const [counter, setCounter] = useState(1)
@@ -66,17 +67,62 @@ export function Field(props: FieldProps<typeof controller>) {
     )
   }
 
+  const tags =
+    value.kind === 'many' ? (
+      <TagGroup
+        label={isReadOnly ? field.label : undefined}
+        description={isReadOnly ? description : undefined}
+        aria-label={isReadOnly ? undefined : `related ${foreignList.plural}`}
+        errorMessage={
+          isReadOnly && forceValidation && isRequired && value.value.length === 0
+            ? `At least one ${foreignList.singular} is required`
+            : undefined
+        }
+        isRequired={isRequired}
+        items={value.value.map(item => ({
+          id: item.id.toString() ?? '',
+          label: item.label ?? '',
+          href: item.built ? '' : `/${foreignList.path}/${item.id}`,
+        }))}
+        maxRows={2}
+        onRemove={
+          onChange &&
+          (keys => {
+            onChange({
+              ...value,
+              value: value.value.filter(item => !keys.has(item.id)),
+            })
+          })
+        }
+        renderEmptyState={() => (
+          <Text color="neutralSecondary" size="small">
+            No related {foreignList.plural.toLowerCase()}…
+          </Text>
+        )}
+      >
+        {renderItem}
+      </TagGroup>
+    ) : null
+
+  const onAdd = () => setDialogOpen(true)
+  if (isReadOnly && tags) {
+    return (
+      <ContextualActions onAdd={onAdd} {...props}>
+        {tags}
+      </ContextualActions>
+    )
+  }
+
   return (
     <Fragment>
       <VStack gap="medium">
-        <ContextualActions onAdd={() => setDialogOpen(true)} {...props}>
+        <ContextualActions onAdd={onAdd} {...props}>
           {value.kind === 'many' ? (
             <ComboboxMany
               autoFocus={autoFocus}
               label={field.label}
               description={description}
               forceValidation={forceValidation}
-              isReadOnly={isReadOnly}
               isRequired={isRequired}
               list={foreignList}
               labelField={field.refLabelField}
@@ -91,13 +137,29 @@ export function Field(props: FieldProps<typeof controller>) {
                 },
               }}
             />
+          ) : isReadOnly ? (
+            <TextField
+              autoFocus={autoFocus}
+              label={field.label}
+              description={description}
+              errorMessage={
+                (hasBlurredReadOnlySingle || forceValidation) && isRequired && value.value === null
+                  ? `A ${foreignList.singular} is required`
+                  : undefined
+              }
+              isReadOnly
+              isRequired={isRequired}
+              onBlur={() => setHasBlurredReadOnlySingle(true)}
+              value={value.value?.label ?? ''}
+              minWidth="alias.singleLineWidth"
+              width="auto"
+            />
           ) : (
             <ComboboxSingle
               autoFocus={autoFocus}
               label={field.label}
               description={description}
               forceValidation={forceValidation}
-              isReadOnly={isReadOnly}
               isRequired={isRequired}
               list={foreignList}
               labelField={field.refLabelField}
@@ -115,35 +177,7 @@ export function Field(props: FieldProps<typeof controller>) {
           )}
         </ContextualActions>
 
-        {value.kind === 'many' && (
-          <TagGroup
-            aria-label={`related ${foreignList.plural}`}
-            isRequired={isRequired}
-            items={value.value.map(item => ({
-              id: item.id.toString() ?? '',
-              label: item.label ?? '',
-              href: item.built ? '' : `/${foreignList.path}/${item.id}`,
-            }))}
-            maxRows={2}
-            onRemove={
-              isReadOnly
-                ? undefined
-                : keys => {
-                    onChange?.({
-                      ...value,
-                      value: value.value.filter(item => !keys.has(item.id)),
-                    })
-                  }
-            }
-            renderEmptyState={() => (
-              <Text color="neutralSecondary" size="small">
-                No related {foreignList.plural.toLowerCase()}…
-              </Text>
-            )}
-          >
-            {renderItem}
-          </TagGroup>
-        )}
+        {tags}
       </VStack>
 
       {!isReadOnly && (

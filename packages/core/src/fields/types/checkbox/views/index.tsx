@@ -16,7 +16,7 @@ export function Field({ field, value, onChange, autoFocus }: FieldProps<typeof c
   return (
     <Checkbox
       autoFocus={autoFocus}
-      isReadOnly={onChange == null}
+      isDisabled={onChange == null}
       isSelected={value}
       onChange={onChange}
     >

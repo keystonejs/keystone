@@ -40,7 +40,7 @@ type NullableFieldWrapperProps = {
  * deselecting an option.
  */
 export function NullableFieldWrapper(props: NullableFieldWrapperProps) {
-  const { autoFocus, children, isAllowed, isNull, isReadOnly, label, onChange } = props
+  const { autoFocus, children, isAllowed, isNull, isReadOnly: isDisabled, label, onChange } = props
 
   if (!isAllowed) {
     return children
@@ -55,7 +55,7 @@ export function NullableFieldWrapper(props: NullableFieldWrapperProps) {
         <Checkbox
           prominence="low"
           autoFocus={isNull && autoFocus}
-          isReadOnly={isReadOnly}
+          isDisabled={isDisabled}
           isSelected={isNull}
           onChange={onChange}
           UNSAFE_style={{
