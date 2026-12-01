@@ -10,4 +10,4 @@ See the [virtual fields guide](../guides/virtual-fields) for details on how to u
 
 {% api symbol="@keystone-6/core/fields#VirtualFieldConfig" /%}
 
-{% playground example="virtual" adminPath="/people" liveCollapsed=true /%}
+{% playground example="virtual" adminPath="/people" /%}

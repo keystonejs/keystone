@@ -7,52 +7,7 @@ Learn how to add passwords, session data and authentication to your Keystone app
 
 ## Where we left off
 
-In the [last lesson](/docs/walkthroughs/lesson-3) we setup a publishing workflow for blog posts and ended up with a keystone.js file that looks like:
-
-```ts
-//keystone.ts
-import { list, config } from '@keystone-6/core'
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
-import { text, timestamp, select, relationship } from '@keystone-6/core/fields'
-
-const lists = {
-  User: list({
-    fields: {
-      name: text({ validation: { isRequired: true } }),
-      email: text({ validation: { isRequired: true }, isIndexed: 'unique' }),
-      posts: relationship({ ref: 'Post.author', many: true }),
-    },
-  }),
-  Post: list({
-    fields: {
-      title: text(),
-      publishedAt: timestamp(),
-      status: select({
-        options: [
-          { label: 'Published', value: 'published' },
-          { label: 'Draft', value: 'draft' },
-        ],
-        defaultValue: 'draft',
-        ui: { displayMode: 'segmented-control' },
-      }),
-      author: relationship({ ref: 'User.posts' }),
-    },
-  }),
-}
-
-export default config({
-  db: {
-    provider: 'sqlite',
-    prismaClientOptions: () => ({
-      adapter: new PrismaBetterSqlite3({ url: 'file:./keystone.db' }),
-    }),
-  },
-  lists,
-})
-```
-
-We're now going to add auth to our app so that different types of users have access to different types of things.
-While Keystone has very granular permissions controls, which you can read about [here](/docs/guides/auth-and-access-control), this lesson will stay focused on securing our Admin UI behind a password.
+In the [last lesson](/docs/walkthroughs/lesson-3) we added a publishing workflow. Now we’ll require a password to sign in to the Admin UI. See the [auth and access control guide](/docs/guides/auth-and-access-control) to give different users different permissions.
 
 ## Add the Password field
 
@@ -64,52 +19,7 @@ The password field and authentication helpers are provided by Keystone’s [auth
 npm install @keystone-6/auth
 ```
 
-Let's add a password field to our `User` list so users can authenticate with Keystone:
-
-```ts{4,12}[15-29,31-500]
-import { list, config } from '@keystone-6/core';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { text, timestamp, select, relationship } from '@keystone-6/core/fields';
-import { password } from '@keystone-6/auth';
-
-const lists = {
-  User: list({
-    fields: {
-      name: text({ validation: { isRequired: true } }),
-      email: text({ validation: { isRequired: true }, isIndexed: 'unique' }),
-      posts: relationship({ ref: 'Post.author', many: true }),
-      password: password({ validation: { isRequired: true } })
-    },
-  }),
-  Post: list({
-    fields: {
-      title: text(),
-      publishedAt: timestamp(),
-      status: select({
-        options: [
-          { label: 'Published', value: 'published' },
-          { label: 'Draft', value: 'draft' },
-        ],
-        defaultValue: 'draft',
-        ui: { displayMode: 'segmented-control' },
-      }),
-      author: relationship({ ref: 'User.posts' }),
-    },
-  }),
-};
-
-export default config({
-  db: {
-    provider: 'sqlite',
-    prismaClientOptions: () => ({
-      adapter: new PrismaBetterSqlite3({ url: 'file:./keystone.db' }),
-    }),
-  },
-  lists,
-});
-```
-
-That's all we need to store secure passwords in our database!
+Import `password` from `@keystone-6/auth` and add `password({ validation: { isRequired: true } })` to `User.fields`.
 
 ## Add Authentication
 
@@ -222,102 +132,11 @@ With our new set-up, we'll be locked out of Admin UI if the database has no user
 
 The creation runs in the background so it does not delay startup. This is convenient for development; production systems should use a secure provisioning process instead.
 
-## What we have now
+## Try signing in
 
-```ts
-// auth.ts
-import { createAuth, jwtSessions } from '@keystone-6/auth'
+Use `alex@example.com` and `example-password` to sign in. The demo uses Keystone’s password authentication and signed sessions. The session lasts while this preview frame and its worker are active.
 
-// When deploying generate a random 32-byte secret once and 
-// reuse it across instances and restarts so existing sessions stay valid.
-const sessionSecret = crypto.getRandomValues(new Uint8Array(32))
-const sessionMaxAge = 60 * 60 * 24 // 24 hours
-
-const sessionStrategy = jwtSessions({
-  secret: sessionSecret,
-  maxAge: sessionMaxAge,
-})
-
-const { withAuth } = createAuth({
-  listKey: 'User',
-  identityField: 'email',
-  passwordField: 'password',
-  sessionStrategy,
-  getAuthenticatedItemId: context => context.session?.user.id,
-})
-
-export { withAuth, sessionStrategy }
-```
-
-```ts
-//keystone.ts
-import { list, config } from '@keystone-6/core'
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
-import { text, timestamp, select, relationship } from '@keystone-6/core/fields'
-import { password } from '@keystone-6/auth'
-import { withAuth, sessionStrategy } from './auth'
-
-const lists = {
-  User: list({
-    fields: {
-      name: text({ validation: { isRequired: true } }),
-      email: text({ validation: { isRequired: true }, isIndexed: 'unique' }),
-      posts: relationship({ ref: 'Post.author', many: true }),
-      password: password({ validation: { isRequired: true } }),
-    },
-  }),
-  Post: list({
-    fields: {
-      title: text(),
-      publishedAt: timestamp(),
-      status: select({
-        options: [
-          { label: 'Published', value: 'published' },
-          { label: 'Draft', value: 'draft' },
-        ],
-        defaultValue: 'draft',
-        ui: { displayMode: 'segmented-control' },
-      }),
-      author: relationship({ ref: 'User.posts' }),
-    },
-  }),
-}
-
-export default config(
-  withAuth({
-    db: {
-      provider: 'sqlite',
-      prismaClientOptions: () => ({
-        adapter: new PrismaBetterSqlite3({ url: 'file:./keystone.db' }),
-      }),
-      async onConnect(context) {
-        // this creates an initial user if none exist so you can log in for development
-        // WARNING: do not use this in production
-        ;(async () => {
-          const sudoContext = context.sudo()
-          if ((await sudoContext.db.User.count()) !== 0) return
-
-          const password = crypto.getRandomValues(new Uint8Array(16)).toHex()
-          await sudoContext.db.User.createOne({
-            data: { name: 'admin', email: 'admin@example.com', password },
-          })
-          console.log(`Created initial user: admin@example.com / ${password}`)
-        })().catch(error => console.error('Failed to create initial user:', error))
-      },
-    },
-    lists,
-    async getSession({ context }) {
-      const data = await sessionStrategy.get({ context })
-      if (!data) return
-      const user = await context.sudo().db.User.findOne({ where: { id: data.sub } })
-      return user ? { user } : undefined
-    },
-    ui: {
-      isAccessAllowed: context => !!context.session?.user,
-    },
-  })
-)
-```
+{% playground example="walkthrough-4" defaultTab="admin" adminPath="/signin" /%}
 
 ## Next lesson
 

@@ -42,15 +42,12 @@ export function DocsLayoutClient({
       css={{
         gridArea: 'main',
         position: 'relative',
-        display: 'grid',
-        gridTemplateRows: '4.5rem calc(100vh - 4.5rem)',
       }}
     >
       <Header />
       <Wrapper
         css={mq({
           borderTop: '1px solid var(--border)',
-          overflowY: 'auto',
           display: ['block', null, 'grid'],
           marginTop: '0rem',
           gridTemplateColumns: '15rem minmax(0, 1fr)',

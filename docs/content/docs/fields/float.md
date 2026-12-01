@@ -9,4 +9,4 @@ A `float` field represents a floating point value.
 
 {% api symbol="@keystone-6/core/fields#FloatFieldConfig" /%}
 
-{% playground example="float" adminPath="/readings" liveCollapsed=true /%}
+{% playground example="float" adminPath="/readings" /%}

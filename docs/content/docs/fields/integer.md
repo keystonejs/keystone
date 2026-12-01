@@ -9,4 +9,4 @@ An `integer` field represents a 32 bit signed integer value.
 
 {% api symbol="@keystone-6/core/fields#IntegerFieldConfig" /%}
 
-{% playground example="integer" adminPath="/stocks" liveCollapsed=true /%}
+{% playground example="integer" adminPath="/stocks" /%}

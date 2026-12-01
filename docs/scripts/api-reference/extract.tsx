@@ -6,14 +6,14 @@ import { gzipSync } from 'node:zlib'
 import Markdoc from '@markdoc/markdoc'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import { getAliasedSymbol, getCoreDocsInfo, getSymbolIdentifier } from '@docsmill/extract-core'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import { SimpleDeclaration } from 'docsmill-render'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import { getDocsImpl } from 'docsmill-jsdoc'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import { languages, loadLanguages } from 'docsmill-highlight'
+import {
+  getAliasedSymbol,
+  getCoreDocsInfo,
+  getSymbolIdentifier,
+} from './docsmill/extract-core/index.ts'
+import { SimpleDeclaration } from './docsmill/render/simple-declaration.tsx'
+import { getDocsImpl } from './docsmill/extract/get-docs-impl.ts'
+import { languages, loadLanguages } from './docsmill/extract/highlight.ts'
 import { DeclarationDocs, type JsDoc } from './render-docs.tsx'
 import {
   apiReferencePath,

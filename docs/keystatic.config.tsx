@@ -52,6 +52,14 @@ export default config({
               schema: {
                 example: fields.text({ label: 'Example ID', validation: { isRequired: true } }),
                 adminPath: fields.text({ label: 'Starting Admin UI path' }),
+                defaultTab: fields.text({
+                  label: 'Default tab',
+                  description: 'Use a tab label or key, for example admin or admin/config.tsx.',
+                }),
+                adminBelow: fields.checkbox({
+                  label: 'Show Admin UI below the tabs',
+                  defaultValue: false,
+                }),
                 liveCollapsed: fields.checkbox({
                   label: 'Collapse the live views',
                   defaultValue: false,

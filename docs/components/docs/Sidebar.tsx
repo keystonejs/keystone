@@ -21,7 +21,8 @@ export function Sidebar({ docsNavigation }: SidebarProps) {
         position: 'sticky',
         top: '0',
         overflow: 'auto',
-        height: 'calc(100vh - 4.5rem)',
+        maxHeight: '100dvh',
+        alignSelf: 'start',
       })}
     >
       <div

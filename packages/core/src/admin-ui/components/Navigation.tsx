@@ -30,18 +30,19 @@ type NavItemProps = {
    */
   children: ReactNode
   /**
-   * The URL to navigate to when the item is clicked. Omit the origin, as it
-   * interferes with client-side routing. Do not include the configured
-   * `ui.basePath`, it is applied automatically. Use `/` for the dashboard.
+   * The destination URL. For an Admin UI route, use a path relative to the
+   * Admin UI root. The configured `ui.basePath` is applied automatically.
+   * Use `/` for the Dashboard.
    */
   href: string
   /**
-   * Optionally override the selected state of the item. By default, this is
-   * determined by the current route and the `href` provided.
+   * Set to `true` to mark the item selected. Otherwise it appears selected when
+   * the current route matches its destination or is in the same section.
    */
   isSelected?: boolean
 }
 
+/** Returns the Admin UI path for a list. For a singleton, links directly to its item. */
 export function getHrefFromList(list: Pick<ListMeta, 'path' | 'isSingleton'>) {
   return `/${list.path}${list.isSingleton ? '/1' : ''}`
 }
@@ -67,12 +68,12 @@ export function NavItem(props: NavItemProps) {
   )
 }
 
-/** Thin wrapper around "@keystar/ui" component */
+/** Groups navigation links in a list. */
 export function NavList(props: NavListProps) {
   return <KeystarNavList aria-label="main" flex marginEnd="medium" {...props} />
 }
 
-/** The root navigation component for the AdminUI */
+/** Wraps the navigation links and optional footer in an Admin UI sidebar. */
 export function NavContainer({ children }: PropsWithChildren) {
   return (
     <VStack gap="large" height="100%" paddingY="xlarge">

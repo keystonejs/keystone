@@ -1,0 +1,8 @@
+{
+  posts(take: 2, orderBy: { id: asc }, where: { title: { contains: "content" } }) {
+    title
+    author {
+      name
+    }
+  }
+}

@@ -1,9 +1,7 @@
 import { Fragment } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import { toJsxRuntime } from 'docsmill-hast'
-// @ts-expect-error The generator resolves this module from the configured Docsmill checkout.
-import type { getDocsImpl } from 'docsmill-jsdoc'
+import { toJsxRuntime } from 'hast-util-to-jsx-runtime'
+import type { getDocsImpl } from './docsmill/extract/get-docs-impl.ts'
 
 export type JsDoc = ReturnType<typeof getDocsImpl>
 

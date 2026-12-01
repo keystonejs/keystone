@@ -6,15 +6,15 @@ This is for information on how to use the Keystone website. Please check out the
 
 Run `pnpm dev` from the `/docs` directory
 
-## Docsmill API reference experiment
+## Docsmill API reference
 
-The generator reads the built declaration files behind Keystone's package exports. Build the packages from the repository root with `node_modules/.bin/preconstruct build`. Then, from `docs`, run:
+The generator reads the built declaration files behind Keystone's package exports. The docs build and dev commands build the packages and regenerate the API pages. To run just this step from `docs`:
 
 ```sh
-DOCSMILL_PATH=/path/to/docsmill node scripts/api-reference/generate.mjs
+pnpm build:api-reference
 ```
 
-`DOCSMILL_PATH` points to a Docsmill checkout with its dependencies installed. The generator defaults to `../../docsmill` relative to the Keystone repository root. The docs site reads the generated snapshot at `docs/generated/api-reference`.
+The docs site reads the generated snapshot from `docs/generated/api-reference`. The Docsmill source used by the generator lives in `docs/scripts/api-reference/docsmill`.
 
 Place an API definition in a docs page with a standalone tag. For example:
 
@@ -98,18 +98,20 @@ You can only include one set of collapse ranges and one set of highlight lines.
 
 ## Interactive examples
 
-Create `examples/docs-playground/scenarios/<id>/schema.ts` and export a `lists` object. A schema file is enough to run the example. Add `seed.sql` to populate the example’s in-memory SQLite database or `query.graphql` to prefill GraphiQL.
+Create `docs/playground/scenarios/<id>/schema.ts` and export a `lists` object. A schema file is enough to run the example. Add `seed.sql` to populate the example’s in-memory SQLite database or `query.graphql` to prefill GraphiQL.
 
 Insert the example in any docs page with a Markdoc tag:
 
 ```markdoc
-{% playground example="notes" adminPath="/notes/create" liveCollapsed=true /%}
+{% playground example="notes" adminPath="/notes/create" /%}
 ```
 
-The first tab group shows the Keystone source with Twoslash type hovers and the generated Prisma and GraphQL schemas. The second group shows the Admin UI and GraphiQL. Set `liveCollapsed=true` to load the live views after the reader opens them. To show one view, set `view` to `schema`, `admin`, `prisma`, `graphql`, or `graphiql`.
+The tabs show `schema.ts`, Admin UI, GraphiQL, `schema.graphql`, and `schema.prisma`. Set `defaultTab` to a tab label or key, such as `admin` or `schema.graphql`. Live views load when their tab opens. To show one view, set `view` to `schema`, `admin`, `graphiql`, `graphql`, or `prisma`. Set `adminBelow=true` to show the Admin UI below the other tabs. Set `liveCollapsed=true` on an Admin UI or GraphiQL view outside the tab bar to load it after the reader opens it.
 
-Set `adminPath` to open the Admin UI on a specific route. Add `// docs:start` and `// docs:end` on their own lines to display only the code between them. Put `// docs:highlight` above a line to highlight it. The rendered snippet hides these comments.
+For Admin UI customization examples, add `admin/config.tsx` or static `.tsx` pages under `admin/pages`. The playground uses those files in its Admin UI and displays their source before the schema tabs.
+
+Set `adminPath` to open the Admin UI on a specific route. Add `// docs:start` and `// docs:end` on their own lines to display only the code between them. Put `// docs:highlight` above a line to highlight it. Use `// docs:collapse-start` and `// docs:collapse-end` around lines readers can expand, such as imports or supporting lists. The rendered snippet hides these comments.
 
 For an example that requires Node APIs or external services, export `browser = false` and use a source or generated schema view. Export `database = 'postgresql'` for a PostgreSQL schema example.
 
-The docs builds generate the schemas and check the examples with TypeScript before publishing the playgrounds. Run `node examples/docs-playground/build.ts` from the repository root after editing an example, or add `--check` to generate and type-check without building the browser bundles.
+The docs builds generate the schemas and check the examples with TypeScript before publishing the playgrounds. Run `node docs/playground/build.ts` from the repository root after editing an example, or add `--check` to generate and type-check without building the browser bundles.

@@ -1,0 +1,9 @@
+query PostPreviews {
+  posts {
+    title
+    excerpt(length: 40)
+    counts {
+      words
+    }
+  }
+}

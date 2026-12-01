@@ -169,9 +169,9 @@ In a few seconds your terminal will provide you with you a link to the Keystone 
 
 ![Terminal dialog showing successful Keystone startup](https://keystonejs.s3.amazonaws.com/framework-assets/assets/walkthroughs/lesson-1/keystone-startup.png)
 
-Head on over to [http://localhost:3000/users](http://localhost:3000/users) where you can create your first user with a `name` and `email`:
+Open [http://localhost:3000/users](http://localhost:3000/users) in your local app, or create a user with a name and email in the live example.
 
-![Adding a user record in Keystone Admin UI](https://keystonejs.s3.amazonaws.com/framework-assets/assets/walkthroughs/lesson-1/first-user-creation.gif)
+{% playground example="walkthrough-1" adminPath="/users/create" defaultTab="admin" /%}
 
 **Hurrah! You now have Keystone up and running** {% emoji symbol="🎉" alt="Party Popper" /%}
 

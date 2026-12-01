@@ -49,6 +49,8 @@ export const baseMarkdocConfig: Config = {
         example: { type: String, required: true, matches: playgroundId },
         view: { type: String, matches: ['', ...Object.keys(playgroundViews)] },
         adminPath: { type: String, matches: playgroundAdminPath },
+        defaultTab: { type: String },
+        adminBelow: { type: Boolean },
         liveCollapsed: { type: Boolean },
       },
       transform(node, config: DocsMarkdocConfig) {

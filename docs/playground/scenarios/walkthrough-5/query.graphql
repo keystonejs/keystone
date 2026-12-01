@@ -1,0 +1,8 @@
+query PostContent {
+  posts {
+    title
+    content {
+      document
+    }
+  }
+}

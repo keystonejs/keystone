@@ -1,0 +1,12 @@
+query AuthorsAndPosts {
+  authors(orderBy: { name: asc }) {
+    name
+    posts(orderBy: { title: asc }) {
+      title
+      published
+    }
+    reviewedPosts {
+      title
+    }
+  }
+}

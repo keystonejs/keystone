@@ -9,4 +9,4 @@ A `password` field from `@keystone-6/auth` represents a hashed password value.
 
 {% api symbol="@keystone-6/auth#PasswordFieldConfig" /%}
 
-{% playground example="password" adminPath="/accounts" liveCollapsed=true /%}
+{% playground example="password" adminPath="/accounts" /%}

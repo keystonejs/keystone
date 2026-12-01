@@ -13,9 +13,13 @@ export type PlaygroundView = keyof typeof playgroundViews
 export type PlaygroundSnippet = {
   source: string
   highlights?: number[]
-  hovers?: { line: number; character: number; length: number; text: string }[]
+  collapses?: string[]
 }
-export type PlaygroundCode = Partial<Record<'schema' | 'prisma' | 'graphql', PlaygroundSnippet>>
+export type PlaygroundCode = {
+  schema?: PlaygroundSnippet & { adminSources?: (PlaygroundSnippet & { file: string })[] }
+  prisma?: PlaygroundSnippet
+  graphql?: PlaygroundSnippet
+}
 
 export function playgroundKey(example: string, view?: PlaygroundView) {
   return `${example}:${view ?? ''}`

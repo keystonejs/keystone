@@ -11,4 +11,4 @@ A `text` field represents a string value.
 
 Create a note in the Admin UI to try a single-line `title` field and a `body` field displayed as a textarea.
 
-{% playground example="notes" adminPath="/notes/create" liveCollapsed=true /%}
+{% playground example="notes" adminPath="/notes/create" /%}

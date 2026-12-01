@@ -1,0 +1,6 @@
+/* GraphiQL exposes editor and toolbar options. The built-in sidebar and tab strip
+   are part of its full interface, so hide them for the single-query playground. */
+.graphiql-container .graphiql-sidebar,
+.graphiql-container .graphiql-session-header {
+  display: none;
+}

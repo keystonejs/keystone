@@ -12,4 +12,4 @@ where the GraphQL type will be an enum but it will be represented as a string in
 
 {% api symbol="@keystone-6/core/fields#SelectFieldConfig" /%}
 
-{% playground example="select" adminPath="/tickets" liveCollapsed=true /%}
+{% playground example="select" adminPath="/tickets/1" /%}

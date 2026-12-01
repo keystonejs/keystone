@@ -12,4 +12,4 @@ Javascript `BigInt`s are used since [integers in Javascript are unsafe beyond 2{
 
 {% api symbol="@keystone-6/core/fields#BigIntFieldConfig" /%}
 
-{% playground example="bigint" adminPath="/counters" liveCollapsed=true /%}
+{% playground example="bigint" adminPath="/counters" /%}

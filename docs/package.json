@@ -5,16 +5,17 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node ../examples/docs-playground/build.ts && SHOW_NEXT_RELEASE=1 next -p 8000",
-    "dev:live": "node ../examples/docs-playground/build.ts && next -p 8000",
-    "build": "pnpm validate-links && pnpm build:llms && node ../examples/docs-playground/build.ts && next build && pnpm sitemap",
+    "dev": "pnpm build:api-reference && node playground/build.ts && SHOW_NEXT_RELEASE=1 next -p 8000",
+    "dev:live": "pnpm build:api-reference && node playground/build.ts && next -p 8000",
+    "build": "pnpm validate-links && pnpm build:llms && pnpm build:api-reference && node playground/build.ts && next build && pnpm sitemap",
     "start": "next start -p 8000",
     "sitemap": "next-sitemap",
     "build:llms": "node scripts/llms-txt/generate.ts",
     "generate-redirects": "node scripts/generate-redirects.ts",
     "build:rss": "node scripts/rss.ts",
     "validate-links": "node scripts/validate-links.ts",
-    "remove-conditionals": "node scripts/replace-show-next-release/index.ts"
+    "remove-conditionals": "node scripts/replace-show-next-release/index.ts",
+    "build:api-reference": "cd .. && preconstruct build && node docs/scripts/api-reference/generate.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^7.24.7",
@@ -44,16 +45,34 @@
     "rss": "^1.2.2"
   },
   "devDependencies": {
+    "@emotion/hash": "^0.9.2",
+    "@treelight/core": "0.6.0",
+    "@treelight/css": "0.6.0",
+    "@treelight/html": "0.6.0",
+    "@treelight/javascript": "0.6.0",
+    "@treelight/json": "0.6.0",
+    "@treelight/markdown": "0.6.0",
+    "@treelight/theme-github-light": "0.6.0",
+    "@treelight/tsx": "0.6.0",
+    "@treelight/typescript": "0.6.0",
     "@types/babel__core": "7.20.5",
     "@types/facepaint": "^1.2.2",
     "@types/gtag.js": "^0.0.20",
+    "@types/hast": "^3.0.5",
     "@types/js-yaml": "^4.0.5",
     "@types/lodash.debounce": "^4.0.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/rss": "^0.0.32",
+    "emery": "^1.4.4",
+    "hast-util-to-jsx-runtime": "^2.3.6",
     "next-sitemap": "^4.0.0",
-    "typescript": "catalog:"
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "typescript": "catalog:",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0"
   },
   "repository": "https://github.com/keystonejs/keystone/tree/main/docs"
 }

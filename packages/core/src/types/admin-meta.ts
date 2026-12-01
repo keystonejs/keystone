@@ -10,6 +10,7 @@ import type { BaseListTypeInfo } from './type-info.ts'
 import type { GraphQLNames, JSONValue } from './utils.ts'
 
 export type NavigationProps = {
+  /** Lists that are visible in the Admin UI navigation. */
   lists: ListMeta[]
 }
 

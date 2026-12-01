@@ -1,0 +1,6 @@
+query PublishedPosts {
+  posts(where: { status: { equals: "published" } }) {
+    title
+    publishedAt
+  }
+}

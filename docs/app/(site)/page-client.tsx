@@ -5,13 +5,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 
+import type { PlaygroundCode } from '../../lib/playground.ts'
 import { useMediaQuery } from '../../lib/media.ts'
-import {
-  CodeWindow,
-  WindowWrapper,
-  WindowL,
-  WindowR,
-} from '../../components/content/CodeWindow.tsx'
+import { Playground } from '../../components/docs/Playground.tsx'
 import { IntroWrapper, IntroHeading, IntroLead } from '../../components/content/Intro.tsx'
 import { CommunityCta } from '../../components/content/CommunityCta.tsx'
 import { FrontEndLogos } from '../../components/icons/FrontEndLogos.tsx'
@@ -21,7 +17,7 @@ import { MWrapper } from '../../components/content/MWrapper.tsx'
 import { Relational } from '../../components/icons/Relational.tsx'
 import { TweetBox } from '../../components/content/TweetBox.tsx'
 import { Typescript } from '../../components/icons/Typescript.tsx'
-import { Code as SourceCode, InlineCode } from '../../components/primitives/Code.tsx'
+import { InlineCode } from '../../components/primitives/Code.tsx'
 import { Automated } from '../../components/icons/Automated.tsx'
 import { Section } from '../../components/content/Section.tsx'
 import { Thinkmill } from '../../components/icons/Thinkmill.tsx'
@@ -43,11 +39,10 @@ import { Page } from '../../components/Page.tsx'
 import { Organization } from '../../components/icons/Organization.tsx'
 import { Content } from '../../components/icons/Content.tsx'
 import { Code } from '../../components/icons/Code.tsx'
-import contentEditorMockui from '../../public/assets/content-editor-mockui.png'
 import docEditorHome from '../../public/assets/doc-editor-home.png'
 import deployTargets from '../../public/assets/deploy-targets.png'
 
-export default function PageClient() {
+export default function PageClient({ code }: { code: PlaygroundCode }) {
   const mq = useMediaQuery()
   return (
     <Page>
@@ -448,34 +443,7 @@ export default function PageClient() {
               </ul>
             </div>
             <div>
-              <CodeWindow lines={22}>
-                <WindowL>
-                  <SourceCode>
-                    {`import { list } from '@keystone-6/core';
-import { document, text, timestamp, relationship } from '@keystone-6/core/fields';
-import { password } from '@keystone-6/auth';
-
-export const lists = {
-  Post: list({
-    fields: {
-      title: text({ validation: { isRequired: true } }),
-      content: document(),
-      publishDate: timestamp(),
-      author: relationship({ ref: 'Author.posts', many: false }),
-    },
-  }),
-  Author: list({
-    fields: {
-      name: text({ validation: { isRequired: true } }),
-      email: text({ isIndexed: 'unique', validation: { isRequired: true } }),
-      password: password(),
-      posts: relationship({ ref: 'Post.author', many: true }),
-    },
-  }),
-};`}
-                  </SourceCode>
-                </WindowL>
-              </CodeWindow>
+              <Playground example="homepage" view="schema" code={code} />
             </div>
           </li>
           <li>
@@ -525,16 +493,7 @@ export const lists = {
               </ul>
             </div>
             <div>
-              <Image
-                src={contentEditorMockui}
-                alt="Overlay of Admin UI field panes showing fields for a Post content type. Promotional text overlays show: custom & virtual fields; flexible relationships; powerful sort & filtering."
-                width={1130}
-                height={997}
-                css={{
-                  maxWidth: '100%',
-                  height: 'auto',
-                }}
-              />
+              <Playground example="homepage" view="admin" adminPath="/posts/1" />
             </div>
           </li>
           <li>
@@ -584,46 +543,7 @@ export const lists = {
               </ul>
             </div>
             <div>
-              <CodeWindow lines={18}>
-                <WindowWrapper>
-                  <WindowL>
-                    <SourceCode>
-                      {`{
-  posts(take: 2, where: {
-    title: { contains: "content" }
-  }) {
-    title
-    author {
-      name
-    }
-  }
-}`}
-                    </SourceCode>
-                  </WindowL>
-                  <WindowR>
-                    <SourceCode>
-                      {`{
-  "data": {
-    "posts": [
-      {
-        "title": "How structured content gives you superpowers",
-        "author": {
-          "name": "Tim"
-        }
-      },
-      {
-        "title": "Content Management for the Design System generation",
-        "author": {
-          "name": "Lauren"
-        }
-      }
-    ]
-  }
-}`}
-                    </SourceCode>
-                  </WindowR>
-                </WindowWrapper>
-              </CodeWindow>
+              <Playground example="homepage" view="graphiql" />
             </div>
           </li>
           <li

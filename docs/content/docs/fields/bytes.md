@@ -9,4 +9,4 @@ A `bytes` field represents binary data as a `Uint8Array` in JavaScript.
 
 {% api symbol="@keystone-6/core/fields#BytesFieldConfig" /%}
 
-{% playground example="bytes" adminPath="/packets" liveCollapsed=true /%}
+{% playground example="bytes" adminPath="/packets" /%}

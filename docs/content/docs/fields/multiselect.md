@@ -12,4 +12,4 @@ Unlike the `select` field, the `type` will not change the database type, `multis
 
 {% api symbol="@keystone-6/core/fields#MultiselectFieldConfig" /%}
 
-{% playground example="multiselect" adminPath="/tickets" liveCollapsed=true /%}
+{% playground example="multiselect" adminPath="/tickets/1" /%}

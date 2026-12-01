@@ -2,25 +2,24 @@
 'use client'
 
 import { type ReactNode, useId, useState } from 'react'
-import { playgroundViews, type PlaygroundCode, type PlaygroundView } from '../../lib/playground.ts'
+import {
+  playgroundViews,
+  type PlaygroundCode,
+  type PlaygroundSnippet,
+  type PlaygroundView,
+} from '../../lib/playground.ts'
 import { Code } from '../primitives/Code.tsx'
 
-const codeViews = ['schema', 'prisma', 'graphql'] as const
-const liveViews = ['admin', 'graphiql'] as const
+const views = ['schema', 'admin', 'graphiql', 'graphql', 'prisma'] as const
 const languages = { schema: 'typescript', prisma: 'prisma', graphql: 'graphql' }
 
-function ViewGroup({
-  label,
-  views,
-  children,
-}: {
-  label: string
-  views: readonly PlaygroundView[]
-  children: (key: PlaygroundView) => ReactNode
-}) {
+type Tab = { id: string; label: string; isCode: boolean; render: () => ReactNode }
+
+function PlaygroundTabs({ tabs, defaultTab }: { tabs: Tab[]; defaultTab?: string }) {
   const id = useId()
-  const [selected, select] = useState<PlaygroundView>(views[0])
-  const [visited, visit] = useState<PlaygroundView[]>([views[0]])
+  const initialTab = tabs.find(tab => tab.id === defaultTab || tab.label === defaultTab) ?? tabs[0]
+  const [selected, select] = useState(initialTab.id)
+  const [visited, visit] = useState([initialTab.id])
   return (
     <div>
       <fieldset
@@ -42,9 +41,9 @@ function ViewGroup({
             clipPath: 'inset(50%)',
           }}
         >
-          {label}
+          Example views
         </legend>
-        {views.map(key => (
+        {tabs.map(({ id: key, label, isCode }) => (
           <label key={key} css={{ position: 'relative', cursor: 'pointer' }}>
             <input
               type="radio"
@@ -62,21 +61,23 @@ function ViewGroup({
                 padding: '0.25rem 0.5rem',
                 borderRadius: 5,
                 fontSize: '0.8125rem',
-                fontFamily: key in languages ? 'monospace' : undefined,
+                fontFamily: isCode ? 'monospace' : undefined,
                 'input:checked + &': { background: 'var(--info-bg)', fontWeight: 600 },
                 'input:focus-visible + &': { outline: '2px solid currentColor', outlineOffset: -2 },
               }}
             >
-              {playgroundViews[key]}
+              {label}
             </span>
           </label>
         ))}
       </fieldset>
-      {visited.map(key => (
-        <div key={key} hidden={key !== selected}>
-          {children(key)}
-        </div>
-      ))}
+      {tabs
+        .filter(tab => visited.includes(tab.id))
+        .map(({ id: key, render }) => (
+          <div key={key} hidden={key !== selected}>
+            {render()}
+          </div>
+        ))}
     </div>
   )
 }
@@ -86,12 +87,16 @@ export function Playground({
   code = {},
   view,
   adminPath,
+  adminBelow,
+  defaultTab,
   liveCollapsed,
 }: {
   example: string
   code?: PlaygroundCode
   view?: PlaygroundView
   adminPath?: string
+  adminBelow?: boolean
+  defaultTab?: string
   liveCollapsed?: boolean
 }) {
   const [opened, open] = useState(false)
@@ -115,7 +120,10 @@ export function Playground({
         />
       )
     }
-    const snippet = code[key]
+    return codePanel(label, code[key], languages[key])
+  }
+
+  function codePanel(label: string, snippet: PlaygroundSnippet | undefined, language: string) {
     return (
       <pre
         aria-label={label}
@@ -127,12 +135,18 @@ export function Playground({
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
           '--code-block-padding': '1em',
-          ...(!view && { margin: 0, borderInline: 0, borderBottom: 0, borderRadius: 0 }),
+          ...(!view && {
+            '.prose &': {
+              marginBlock: 0,
+              borderInlineWidth: 0,
+              borderBottomWidth: 0,
+              borderRadius: 0,
+            },
+          }),
         }}
       >
         <Code
-          className={`language-${languages[key]}{${snippet?.highlights?.join(',') ?? ''}}`}
-          hovers={snippet?.hovers}
+          className={`language-${language}{${snippet?.highlights?.join(',') ?? ''}}[${snippet?.collapses?.join(',') ?? ''}]`}
         >
           {snippet?.source ?? ''}
         </Code>
@@ -140,13 +154,36 @@ export function Playground({
     )
   }
 
+  function livePanel(key: 'admin' | 'graphiql') {
+    if (!liveCollapsed) return panel(key)
+    return (
+      <details
+        onToggle={event => {
+          if (event.currentTarget.open) open(true)
+        }}
+      >
+        <summary css={{ cursor: 'pointer', padding: '0.625rem', fontSize: '0.875rem' }}>
+          Open {playgroundViews[key]}
+        </summary>
+        {opened && panel(key)}
+      </details>
+    )
+  }
+
   if (view && view !== 'admin' && view !== 'graphiql') return panel(view)
-  const live = view ? (
-    panel(view)
-  ) : (
-    <ViewGroup label="Live example" views={liveViews}>
-      {panel}
-    </ViewGroup>
+  const tabs: Tab[] = (code.schema?.adminSources ?? []).map(source => {
+    const label = source.file
+    return { id: source.file, label, isCode: true, render: () => codePanel(label, source, 'tsx') }
+  })
+  tabs.push(
+    ...views
+      .filter(id => !(adminBelow && id === 'admin'))
+      .map(id => ({
+        id,
+        label: playgroundViews[id],
+        isCode: id in languages,
+        render: () => panel(id),
+      }))
   )
   return (
     <div
@@ -157,27 +194,14 @@ export function Playground({
         borderRadius: 8,
       }}
     >
-      {!view && (
-        <ViewGroup label="Code and schemas" views={codeViews}>
-          {panel}
-        </ViewGroup>
+      {view ? (
+        livePanel(view)
+      ) : (
+        <>
+          <PlaygroundTabs tabs={tabs} defaultTab={defaultTab} />
+          {adminBelow && livePanel('admin')}
+        </>
       )}
-      <div css={{ borderTop: view ? 0 : '1px solid var(--border)' }}>
-        {liveCollapsed ? (
-          <details
-            onToggle={event => {
-              if (event.currentTarget.open) open(true)
-            }}
-          >
-            <summary css={{ cursor: 'pointer', padding: '0.625rem', fontSize: '0.875rem' }}>
-              {view ? `Open ${playgroundViews[view]}` : 'Try the example'}
-            </summary>
-            {opened && live}
-          </details>
-        ) : (
-          live
-        )}
-      </div>
     </div>
   )
 }

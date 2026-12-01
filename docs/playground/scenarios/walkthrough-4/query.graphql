@@ -1,0 +1,12 @@
+mutation SignIn {
+  authenticateWithPassword(identity: "alex@example.com", password: "example-password") {
+    ... on AuthenticationWithPasswordSuccess {
+      item {
+        name
+      }
+    }
+    ... on AuthenticationWithPasswordFailure {
+      message
+    }
+  }
+}

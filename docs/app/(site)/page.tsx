@@ -1,3 +1,4 @@
+import { readPlayground } from '../../lib/read-playground.ts'
 import PageClient from './page-client.tsx'
 
 export const metadata = {
@@ -6,6 +7,7 @@ export const metadata = {
     'Build faster and scale further with the programmable open source GraphQL API back-end for structured content projects.',
 }
 
-export default function Page() {
-  return <PageClient />
+export default async function Page() {
+  const code = await readPlayground('homepage', 'schema')
+  return <PageClient code={code} />
 }

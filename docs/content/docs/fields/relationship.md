@@ -11,7 +11,7 @@ Read our [relationships guide](../guides/relationships) for details on Keystoneâ
 
 {% api symbol="@keystone-6/core/fields#RelationshipFieldConfig" /%}
 
-{% playground example="relationship" adminPath="/posts" liveCollapsed=true /%}
+{% playground example="relationship" adminPath="/authors/1" adminBelow=true /%}
 
 ## GraphQL
 

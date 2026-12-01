@@ -12,4 +12,4 @@ On SQLite this is represented as a string.
 
 {% api symbol="@keystone-6/core/fields#CalendarDayFieldConfig" /%}
 
-{% playground example="calendarday" adminPath="/events" liveCollapsed=true /%}
+{% playground example="calendarday" adminPath="/events" /%}

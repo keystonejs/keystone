@@ -154,121 +154,21 @@ This particular example isn't very useful but you can do other transformations o
 Continuing with our blog example, we may want to extract an excerpt of each blog post for display on the home page.
 We could query the full `Post.content` field for each post and then slice it in the client, but it would be nicer if we could ask for just the slice that we want from the GraphQL API.
 
-To do this we can use a `virtual` field which takes a `length` argument and then performs the `.slice()` operation as part of resolver function.
-This gives control of the size of the excerpt to the frontend while getting the backend to do the actual work.
-We use the `args` option to define the GraphQL field arguments we want to support.
+The `excerpt` virtual field declares a `length` argument with a default of 200. Its resolver selects the stored `content` and returns a slice of the requested length.
 
-```typescript
-export default config({
-  lists: {
-    Post: list({
-      fields: {
-        content: text(),
-        excerpt: virtual({
-          field: g.itemField({
-            select: { content: true },
-            type: g.String,
-            args: {
-              length: g.arg({
-                type: g.nonNull(g.Int),
-                defaultValue: 200,
-              }),
-            },
-            resolve(item, { length }) {
-              if (!item.content) {
-                return null
-              }
-              const content = item.content as string
-              if (content.length <= length) {
-                return content
-              } else {
-                return content.slice(0, length - 3) + '...'
-              }
-            },
-          }),
-          ui: { query: '(length: 500)' },
-        }),
-      },
-    }),
-  },
-})
-```
+{% playground example="virtual-article" view="schema" /%}
 
-This will generate the following GraphQL type:
+Run the query and change `excerpt(length: 40)` to see how the argument affects the result.
 
-```graphql
-type Post {
-  id: ID!
-  content: String
-  excerpt(length: Int! = 200): String
-}
-```
+{% playground example="virtual-article" view="graphiql" /%}
 
-We can now perform the following query to get all the excerpts without over-fetching on the client.
+The Admin UI queries the same field with `ui.query: '(length: 80)'`. Edit and save the post content to see the excerpt and word count update. If an argument is required and has no default, supply it in `ui.query` so the Admin UI can display the field.
 
-```graphql
-{
-  posts {
-    id
-    excerpt(length: 100)
-  }
-}
-```
-
-As well as passing in the `field` definition, we have also passed in `ui: { query: '(length: 500)' }`.
-This is the value used when displaying the field in the Admin UI, where we want to have a different length the default of `200`.
-Had we not specified `defaultValue` in our field, the `ui.query` argument would be **required**, as the Admin UI would not be able to query this field without it.
+{% playground example="virtual-article" view="admin" adminPath="/posts/1" /%}
 
 ## GraphQL objects
 
-The examples above returned a scalar `String` value. Virtual fields can also be configured to return a GraphQL object.
-
-In our blog example we might want to provide some statistics on each blog post, such as the number of words, sentences, and paragraphs in the post.
-We can set up a GraphQL type called `PostCounts` to represent this data using the `g.object()` function.
-
-```typescript
-export default config({
-  lists: {
-    Post: list({
-      fields: {
-        content: text(),
-        counts: virtual({
-          field: g.itemField({
-            select: { content: true },
-            type: g.object<{
-              words: number
-              sentences: number
-              paragraphs: number
-            }>()({
-              name: 'PostCounts',
-              fields: {
-                words: g.field({ type: g.Int }),
-                sentences: g.field({ type: g.Int }),
-                paragraphs: g.field({ type: g.Int }),
-              },
-            }),
-            resolve(item) {
-              const content = item.content || ''
-              return {
-                words: content.split(' ').length,
-                sentences: content.split('.').length,
-                paragraphs: content.split('\n\n').length,
-              }
-            },
-          }),
-          ui: { query: '{ words sentences paragraphs }' },
-        }),
-      },
-    }),
-  },
-})
-```
-
-This example is written in TypeScript, so we need to specify the type expected by the `PostCounts` type.
-This type must correspond to the return type of the `resolve` function.
-
-Because our `virtual` field has an object type, we also need to provide a value for the option `ui.query`.
-This fragment tells the Keystone Admin UI which values to show in the item page for this field.
+The `counts` field in the example returns a `PostCounts` object. The type passed to `g.object()` describes the value returned by the resolver. Its `ui.query: '{ words }'` specifies which fields of the object to display in the Admin UI.
 
 #### Self-referencing objects
 

@@ -12,4 +12,4 @@ See the [Document Field guide](https://keystonejs.com/docs/guides/document-field
 
 {% api symbol="@keystone-6/fields-document#DocumentFieldConfig" /%}
 
-{% playground example="document" adminPath="/pages" liveCollapsed=true /%}
+{% playground example="document" adminPath="/pages/1" /%}

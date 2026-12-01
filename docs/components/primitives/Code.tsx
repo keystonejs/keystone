@@ -2,11 +2,10 @@
 
 'use client'
 
-import { Highlight, Prism, type LineOutputProps, type TokenOutputProps } from 'prism-react-renderer'
+import { Highlight, Prism } from 'prism-react-renderer'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import theme from '../../lib/prism-theme.ts'
-import type { PlaygroundSnippet } from '../../lib/playground.ts'
 
 Prism.languages.prisma = {
   comment: /\/\/[^\n]*/,
@@ -30,7 +29,7 @@ const getRanges = (lines: string): Range[] => {
     if (lineRange.length) {
       const [range1, range2] = lineRange.split('-')
 
-      let parsedRange1 = parseInt(range1)
+      const parsedRange1 = parseInt(range1)
       const parsedRange2 = parseInt(range2)
 
       if (isNaN(parsedRange1)) {
@@ -39,9 +38,6 @@ const getRanges = (lines: string): Range[] => {
 
       if (!isNaN(parsedRange2)) {
         ranges.push({ start: parsedRange1 - 1, end: parsedRange2 - 1 })
-        while (parsedRange1 <= parsedRange2) {
-          parsedRange1++
-        }
       } else {
         ranges.push({ start: parsedRange1 - 1, end: parsedRange1 - 1 })
       }
@@ -104,50 +100,21 @@ export function CodeBlock(props: { children: string; className?: string }) {
   return <InlineCode {...props} />
 }
 
-export function Code({
-  children,
-  className,
-  hovers,
-}: {
-  children: string
-  className?: string
-  hovers?: PlaygroundSnippet['hovers']
-}) {
+export function Code({ children, className }: { children: string; className?: string }) {
   const { language, highlightRanges, collapseRanges } = useMemo(
     () => parseClassName(className),
     [className]
   )
 
   const [collapseState, updateCollapseState] = useState<CollapseRange[]>(collapseRanges)
-  const [preview, setPreview] = useState<{
-    type: string
-    left: number
-    top: number
-    above: boolean
-  }>()
-  function showType(element: HTMLElement, type: string) {
-    const rect = element.getBoundingClientRect()
-    const above = window.innerHeight - rect.bottom < 170
-    setPreview({
-      type,
-      above,
-      left: Math.max(12, Math.min(rect.left, window.innerWidth - 430)),
-      top: above ? rect.top - 6 : rect.bottom + 6,
-    })
-  }
-
   useEffect(() => {
     updateCollapseState(collapseRanges)
   }, [collapseRanges])
 
   return (
-    <Highlight
-      prism={Prism}
-      code={hovers ? children.trimEnd() : children.trim()}
-      language={language}
-      theme={theme}
-    >
-      {({ className, style, tokens: tokens, getLineProps, getTokenProps }) => {
+    <Highlight prism={Prism} code={children.trim()} language={language} theme={theme}>
+      {({ className, style, tokens, getLineProps, getTokenProps }) => {
+        const lineNumberWidth = `${String(tokens.length).length + 1}ch`
         return (
           <div
             className={className}
@@ -157,10 +124,13 @@ export function Code({
             }}
           >
             {tokens.map((line, i) => {
-              if (collapseState.find(({ start }) => start === i)?.isCollapsed) {
+              const collapse = findRange(collapseState, i)
+              if (collapse?.isCollapsed && collapse.start === i) {
+                const lineCount = collapse.end - collapse.start + 1
                 return (
                   <button
                     key={i}
+                    type="button"
                     onClick={() => {
                       const updated = collapseState.map(item =>
                         item.start === i ? { ...item, isCollapsed: false } : item
@@ -176,20 +146,18 @@ export function Code({
                       },
                     }}
                   >
-                    ...
+                    Show {lineCount} {lineCount === 1 ? 'line' : 'lines'}
                   </button>
                 )
               }
 
-              if (findRange(collapseState, i)?.isCollapsed) {
+              if (collapse?.isCollapsed) {
                 return undefined
               }
 
               // Need to extract the key from lineProps, React not happy about spreading a key on an element
               const lineProps = getLineProps({ line, key: i })
               const { key, ...restLineProps } = lineProps
-              const lineHovers = hovers?.filter(hover => hover.line === i)
-              let column = 0
               return (
                 <div
                   key={i}
@@ -205,7 +173,9 @@ export function Code({
                     }),
                     ':before': {
                       content: `"${i + 1}"`,
-                      width: 24,
+                      width: lineNumberWidth,
+                      paddingRight: '1ch',
+                      textAlign: 'right',
                       display: 'inline-block',
                     },
                   }}
@@ -218,83 +188,12 @@ export function Code({
 
                     // Need to extract the key from lineProps, React not happy about spreading a key on an element
                     const tokenProps = getTokenProps({ token, key })
-                    const { key: k, children: text, ...restTokenProps } = tokenProps
-                    const start = column
-                    column += token.content.length
-                    const annotations = lineHovers?.filter(
-                      hover => hover.character >= start && hover.character + hover.length <= column
-                    )
-                    if (annotations?.length) {
-                      let offset = 0
-                      const parts = annotations.map(({ character, length, text: type }) => {
-                        const from = character - start
-                        const prefix = token.content.slice(offset, from)
-                        offset = from + length
-                        return (
-                          <span key={character}>
-                            {prefix}
-                            <span
-                              tabIndex={0}
-                              aria-description={type}
-                              css={{
-                                cursor: 'help',
-                                textDecoration: 'underline dotted',
-                                textUnderlineOffset: '0.2em',
-                              }}
-                              onMouseEnter={event => showType(event.currentTarget, type)}
-                              onMouseLeave={() => setPreview(undefined)}
-                              onFocus={event => showType(event.currentTarget, type)}
-                              onBlur={() => setPreview(undefined)}
-                              onKeyDown={event => {
-                                if (event.key === 'Escape') setPreview(undefined)
-                              }}
-                            >
-                              {token.content.slice(from, offset)}
-                            </span>
-                          </span>
-                        )
-                      })
-                      return (
-                        <span key={key} {...restTokenProps}>
-                          {parts}
-                          {token.content.slice(offset)}
-                        </span>
-                      )
-                    }
-                    return (
-                      <span key={key} {...restTokenProps}>
-                        {text}
-                      </span>
-                    )
+                    const { key: k, ...restTokenProps } = tokenProps
+                    return <span key={key} {...restTokenProps} />
                   })}
                 </div>
               )
             })}
-            {preview && (
-              <div
-                role="tooltip"
-                style={{ left: preview.left, top: preview.top }}
-                css={{
-                  position: 'fixed',
-                  zIndex: 10,
-                  transform: preview.above ? 'translateY(-100%)' : undefined,
-                  maxWidth: 'min(26rem, calc(100vw - 24px))',
-                  maxHeight: '10rem',
-                  overflow: 'hidden',
-                  padding: '0.625rem',
-                  color: 'var(--text)',
-                  background: 'var(--app-bg)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 6,
-                  whiteSpace: 'pre-wrap',
-                  overflowWrap: 'anywhere',
-                  pointerEvents: 'none',
-                  userSelect: 'none',
-                }}
-              >
-                {preview.type}
-              </div>
-            )}
           </div>
         )
       }}
