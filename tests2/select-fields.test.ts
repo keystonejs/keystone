@@ -941,6 +941,98 @@ test('relationship loaders batch matching selections across items', async () => 
   )
 })
 
+test('to-many relationships release sibling results together per field selection', async () => {
+  const queries: string[] = []
+  let firstPosts: Promise<unknown> | undefined
+  let finishPosts = () => {}
+  const postsFinished = new Promise<void>(resolve => {
+    finishPosts = resolve
+  })
+  const { context, connect, disconnect } = await setupTestEnv({
+    db: {
+      extendPrismaClient: client =>
+        client.$extends({
+          query: {
+            $allModels: {
+              async findMany({ model, args, query }: any) {
+                if (model === 'Post' && !args.select?.authorId) {
+                  // Keep the archive alias pending through the turn in which posts finish.
+                  await postsFinished
+                  await new Promise<void>(resolve => setImmediate(resolve))
+                  queries.push('Archive')
+                  return query(args)
+                }
+                queries.push(model)
+                if (model === 'Post') {
+                  if (!firstPosts) {
+                    firstPosts = Promise.resolve(query(args))
+                    return firstPosts
+                  }
+                  // Force the post queries to finish in different event-loop turns.
+                  try {
+                    await firstPosts
+                    await new Promise<void>(resolve => setImmediate(resolve))
+                    return await query(args)
+                  } finally {
+                    finishPosts()
+                  }
+                }
+                return query(args)
+              },
+            },
+          },
+        }),
+    },
+    lists: {
+      Category: list({
+        access: allowAll,
+        fields: {
+          posts: relationship({ ref: 'Post.category', many: true }),
+        },
+      }),
+      Post: list({
+        access: allowAll,
+        fields: {
+          category: relationship({ ref: 'Category.posts' }),
+          author: relationship({ ref: 'Author' }),
+        },
+      }),
+      Author: list({ access: allowAll, fields: { name: text() } }),
+    },
+  })
+  await connect()
+  try {
+    for (const name of ['A', 'B']) {
+      await context.db.Category.createOne({
+        data: { posts: { create: [{ author: { create: { name } } }] } },
+      })
+    }
+
+    const { categories } = await context.graphql.run<
+      {
+        categories: {
+          posts: { id: string; author: { name: string } }[]
+          archive: { id: string }[]
+        }[]
+      },
+      Record<string, never>
+    >({ query: 'query { categories { posts { id author { name } } archive: posts { id } } }' })
+    assert.deepEqual(categories.map(({ posts }) => posts.map(post => post.author.name)).sort(), [
+      ['A'],
+      ['B'],
+    ])
+    for (const { posts, archive } of categories) {
+      assert.deepEqual(
+        archive.map(post => post.id),
+        posts.map(post => post.id)
+      )
+    }
+    assert.deepEqual(queries, ['Category', 'Post', 'Post', 'Author', 'Archive', 'Archive'])
+  } finally {
+    await disconnect()
+  }
+})
+
 test('relationship batches merge columns per ID and isolate failed selection groups', async () => {
   const calls: any[] = []
   const posts = new Map<string, BaseItem>()
