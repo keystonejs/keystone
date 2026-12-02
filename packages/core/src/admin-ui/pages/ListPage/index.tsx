@@ -414,7 +414,12 @@ export function ListPage({ listKey }: ListPageProps) {
     ...visibleWhere,
     ...(search.length ? [{ OR: search }] : []),
   ].filter(Boolean)
-  const { data, error, refetch, loading } = useQuery(
+  const {
+    data,
+    error,
+    refetch,
+    loading: queryLoading,
+  } = useQuery(
     useMemo((): TypedDocumentNode<{
       items: Record<string, unknown>[] | null
       count: number | null
@@ -462,6 +467,7 @@ export function ListPage({ listKey }: ListPageProps) {
       `
     }, [list, list.fields, columns, actionsAvailable, actionConditionalFilterFieldKeys]),
     {
+      skip: !loaded,
       fetchPolicy: 'cache-and-network',
       errorPolicy: 'all',
       variables: {
@@ -480,6 +486,7 @@ export function ListPage({ listKey }: ListPageProps) {
       },
     }
   )
+  const loading = !loaded || queryLoading
 
   useEffect(() => {
     if (typeof data?.count !== 'number') return

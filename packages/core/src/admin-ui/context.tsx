@@ -257,7 +257,11 @@ export function KeystoneProvider({ router, ...props }: KeystoneProviderProps) {
   const apolloClient = useMemo(
     () =>
       new ApolloClient({
-        cache: new InMemoryCache(),
+        cache: new InMemoryCache({
+          typePolicies: {
+            KeystoneAdminMeta: { merge: true },
+          },
+        }),
         link: new UploadLink({
           uri: props.apiPath,
           headers: { 'Apollo-Require-Preflight': 'true' },
