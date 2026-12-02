@@ -85,3 +85,23 @@ export function prepareTestFile(_filePath: string) {
 export async function readTestFile(_filePath: string) {
   return await fsp.readFile(path.resolve(testFiles, _filePath))
 }
+
+// a JPEG segment is a 2 byte marker followed by a 2 byte length that includes itself
+const maxJpegSegmentSize = 2 + 0xffff
+
+export function jpegWithMetadata(image: Buffer, metadataSize: number) {
+  const segments: Buffer[] = []
+  for (let remaining = metadataSize; remaining > 0; ) {
+    // avoid leaving a remainder too small to hold a segment header
+    const size =
+      remaining > maxJpegSegmentSize && remaining - maxJpegSegmentSize < 4
+        ? remaining - 4
+        : Math.min(remaining, maxJpegSegmentSize)
+    const segment = Buffer.alloc(size)
+    segment.writeUInt16BE(0xffef, 0) // APP15
+    segment.writeUInt16BE(size - 2, 2)
+    segments.push(segment)
+    remaining -= size
+  }
+  return Buffer.concat([image.subarray(0, 2), ...segments, image.subarray(2)])
+}
