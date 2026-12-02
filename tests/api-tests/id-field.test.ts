@@ -190,13 +190,24 @@ for (const fixture of fixtures) {
       })
     )
 
-    test(
-      `findMany returns [] for a null notIn filter`,
-      runner(async ({ context }) => {
-        const items = await query(context).users({ where: { id: { notIn: null } }, query: 'id' })
-        expect(items).toStrictEqual([])
-      })
-    )
+    const operators = ['equals', 'in', 'notIn', 'lt', 'lte', 'gt', 'gte', 'not'] as const
+    for (const filter of [
+      null,
+      ...operators.map(key => ({ [key]: null })),
+      { not: { in: null } },
+    ]) {
+      test(
+        `findMany rejects ${JSON.stringify({ id: filter })}`,
+        runner(async ({ context }) => {
+          const { data, errors } = await context.graphql.raw({
+            query: `query ($where: UserWhereInput) { users(where: $where) { id } }`,
+            variables: { where: { id: filter } },
+          })
+          expectBadUserInput(errors, [{ path: ['users'], message: error }])
+          expect(data).toEqual({ users: null })
+        })
+      )
+    }
 
     for (const id of fixture.reject) {
       test(

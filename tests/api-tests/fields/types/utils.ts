@@ -26,8 +26,8 @@ function filterTestRunner(field: FieldTypeFunc<BaseListTypeInfo>) {
 // it's just a bit of autocomplete convenience
 type VagueFieldFilter = {
   equals?: unknown
-  in?: unknown[]
-  notIn?: unknown[]
+  in?: unknown[] | null
+  notIn?: unknown[] | null
   lt?: unknown
   lte?: unknown
   gt?: unknown
@@ -43,35 +43,41 @@ type VagueFieldFilter = {
 type Match = (
   inputValues: readonly unknown[],
   where: VagueFieldFilter | undefined,
-  expectedIndexes: readonly number[]
+  expected: readonly number[] | string
 ) => void
 
 export function filterTests(field: FieldTypeFunc<BaseListTypeInfo>, cb: (match: Match) => void) {
   const runner = filterTestRunner(field)
   for (const kind of ['without negation', 'with negation'] as const) {
     describe(kind, () => {
-      const match: Match = (inputValues, where, expectedIndexes) =>
+      const match: Match = (inputValues, where, expected) =>
         test(
           JSON.stringify(where),
           runner(async ({ context }) => {
             for (const [idx, data] of inputValues.entries()) {
               await context.db.Test.createOne({ data: { index: idx, testField: data } })
             }
-            let expected = expectedIndexes
+            const items = query(context).tests<{ index: number }[]>({
+              where:
+                kind === 'with negation' ? { NOT: { testField: where } } : { testField: where },
+              orderBy: { index: 'asc' },
+              query: 'index',
+            })
+            if (typeof expected === 'string') {
+              await expect(items).rejects.toThrow(expected)
+              return
+            }
+
+            let expectedIndexes = expected
             if (kind === 'with negation') {
               const expectedWithoutNegation = new Set(expected)
-              expected = inputValues.map((_, i) => i).filter(i => !expectedWithoutNegation.has(i))
+              expectedIndexes = inputValues
+                .map((_, i) => i)
+                .filter(i => !expectedWithoutNegation.has(i))
             }
             expect(
-              (
-                await query(context).tests<{ index: number }[]>({
-                  where:
-                    kind === 'with negation' ? { NOT: { testField: where } } : { testField: where },
-                  orderBy: { index: 'asc' },
-                  query: 'index',
-                })
-              ).map(({ index }) => ({ index, value: inputValues[index] }))
-            ).toEqual(expected.map(index => ({ index, value: inputValues[index] })))
+              (await items).map(({ index }) => ({ index, value: inputValues[index] }))
+            ).toEqual(expectedIndexes.map(index => ({ index, value: inputValues[index] })))
           })
         )
       cb(match)
@@ -104,6 +110,11 @@ export function equalityFilterTests(
   if (isNullable) {
     match(values, { equals: null }, [5])
     match(values, { not: { equals: null } }, [0, 1, 2, 3, 4])
+    match(values, { in: null }, [5])
+    match(values, { notIn: null }, [0, 1, 2, 3, 4])
+  } else {
+    match(values, { in: null }, 'Argument `in` is missing.')
+    match(values, { notIn: null }, 'Argument `notIn` is missing.')
   }
   match(values, { equals: values[2] }, [2])
   match(values, { not: { equals: values[2] } }, [0, 1, 3, 4, ...addExpectNull])

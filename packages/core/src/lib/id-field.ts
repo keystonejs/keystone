@@ -9,35 +9,30 @@ import {
   orderDirectionEnum,
 } from '../types/index.ts'
 import { allowAll } from '../access.ts'
+import { objectEntriesButAssumeNoExtraProperties } from '../fields/filters/internal.ts'
 import { g } from '../types/schema/index.ts'
 import { userInputError } from './core/graphql-errors.ts'
 
-type IDType = string | number | null
-
-function isInt(x: IDType) {
-  if (x === null) return
+function isInt(x: string) {
   if (x === '') return
-  const nom = typeof x === 'string' ? Number(x) : x
+  const nom = Number(x)
   if (Number.isInteger(nom)) return nom
 }
 
-function isBigInt(x: IDType) {
-  if (x === null) return
+function isBigInt(x: string) {
   if (x === '') return
   try {
     return BigInt(x)
   } catch {}
 }
 
-function isString(x: IDType) {
-  if (typeof x !== 'string') return
+function isString(x: string) {
   if (x === '') return
   return x
 }
 
 // TODO: this should be on the user, remove in breaking change?
-function isUuid(x: IDType) {
-  if (typeof x !== 'string') return
+function isUuid(x: string) {
   if (x === '') return
   return x.toLowerCase()
 }
@@ -67,33 +62,6 @@ const IDFilter: IDFilterType = g.inputObject({
 })
 
 const filterArg = g.arg({ type: IDFilter })
-
-function resolveInput(
-  input: Exclude<InferValueFromArg<typeof filterArg>, undefined>,
-  parseId: (x: IDType) => unknown
-) {
-  const where: any = {}
-  if (input === null) return where
-
-  for (const key of ['equals', 'gt', 'gte', 'lt', 'lte'] as const) {
-    const value = input[key]
-    if (value === undefined) continue
-    where[key] = parseId(value)
-  }
-
-  for (const key of ['in', 'notIn'] as const) {
-    const value = input[key]
-    if (!Array.isArray(value)) continue
-
-    where[key] = value.map(x => parseId(x))
-  }
-
-  if (input.not !== undefined) {
-    where.not = resolveInput(input.not, parseId)
-  }
-
-  return where
-}
 
 const NATIVE_TYPES: {
   [k in DatabaseProvider]?: {
@@ -141,6 +109,10 @@ function unpack(
   throw new Error(`Unknown id type ${kind}`)
 }
 
+function assertNever(arg: never) {
+  throw new Error('expected never')
+}
+
 export function idFieldType(config: IdFieldConfig): FieldTypeFunc<BaseListTypeInfo> {
   const kind = config.kind
   const dbFieldOptions = unpack(config)
@@ -151,14 +123,44 @@ export function idFieldType(config: IdFieldConfig): FieldTypeFunc<BaseListTypeIn
     UUID: isUuid, // TODO: remove in breaking change
   }[kind === 'uuid' ? 'UUID' : dbFieldOptions.scalar]
 
-  function parse(value: IDType) {
+  const invalidIdMessage = `Only a ${dbFieldOptions.scalar.toLowerCase()} can be passed to id filters`
+
+  function parseId(value: string) {
     const result = parseTypeFn(value)
-    if (result === undefined) {
-      throw userInputError(
-        `Only a ${dbFieldOptions.scalar.toLowerCase()} can be passed to id filters`
-      )
-    }
+    if (result === undefined) throw userInputError(invalidIdMessage)
     return result
+  }
+
+  function resolveInput(input: Exclude<InferValueFromArg<typeof filterArg>, undefined>): object {
+    if (input === null) throw userInputError(invalidIdMessage)
+
+    const where: Record<string, unknown> = {}
+    for (const [key, value] of objectEntriesButAssumeNoExtraProperties(input)) {
+      if (value === undefined) continue
+      if (value === null) throw userInputError(invalidIdMessage)
+
+      switch (key) {
+        case 'equals':
+        case 'gt':
+        case 'gte':
+        case 'lt':
+        case 'lte':
+          where[key] = parseId(value)
+          break
+        case 'in':
+        case 'notIn':
+          where[key] = value.map(parseId)
+          break
+        case 'not':
+          where.not = resolveInput(value)
+          break
+        default: {
+          assertNever(key)
+        }
+      }
+    }
+
+    return where
   }
 
   return meta => {
@@ -193,11 +195,9 @@ export function idFieldType(config: IdFieldConfig): FieldTypeFunc<BaseListTypeIn
       input: {
         where: {
           arg: filterArg,
-          resolve(val) {
-            return resolveInput(val, parse)
-          },
+          resolve: resolveInput,
         },
-        uniqueWhere: { arg: g.arg({ type: g.ID }), resolve: parse },
+        uniqueWhere: { arg: g.arg({ type: g.ID }), resolve: parseId },
         orderBy: { arg: g.arg({ type: orderDirectionEnum }) },
       },
       output: g.fieldTypeOutput({

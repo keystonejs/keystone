@@ -6,8 +6,9 @@ type EntriesAssumingNoExtraProps<T> = {
   [Key in keyof T]-?: [Key, T[Key]]
 }[keyof T][]
 
-const objectEntriesButAssumeNoExtraProperties: <T>(obj: T) => EntriesAssumingNoExtraProps<T> =
-  Object.entries as any
+export const objectEntriesButAssumeNoExtraProperties: <T>(
+  obj: T
+) => EntriesAssumingNoExtraProps<T> = Object.entries as any
 
 type CommonFilter<T> = {
   equals?: T | null
