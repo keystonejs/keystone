@@ -14,9 +14,11 @@ import { SUPPORTED_IMAGE_EXTENSIONS } from './utils.ts'
 import { merge } from '../resolve-hooks.ts'
 import type { InferValueFromArg, InferValueFromInputType } from '@keystone-6/core/graphql-ts'
 import { randomBytes } from 'node:crypto'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { Upload } from '../upload.ts'
 import type { ImageExtension } from './internal-utils.ts'
-import { getBytesFromStream, getImageMetadata, teeStream } from './internal-utils.ts'
+import { getBytesFromStream, getImageMetadata } from './internal-utils.ts'
 
 export type FieldTypeInfo = {
   item: undefined
@@ -38,6 +40,8 @@ export type ImageFieldConfig<ListTypeInfo extends BaseListTypeInfo> = CommonFiel
   FieldTypeInfo
 > & {
   storage: StorageStrategy<ListTypeInfo['all']>
+  /** Maximum number of bytes inspected for image dimensions. Defaults to 64 KiB. */
+  maxImageMetadataBytes?: number
   transformName?: (originalFilename: string, extension: string) => MaybePromise<string>
   db?: {
     extendPrismaSchema?: (field: string) => string
@@ -80,14 +84,10 @@ const ImageFieldOutput = g.object<ImageData>()({
   },
 })
 
-// this is a conservative estimate of the number of bytes
-// that we need to determine the image metadata
-// since 1Kib in memory will be fine
-const bytesToDetermineImageMetadata = 1024
-
 async function inputResolver(
   storage: StorageStrategy<BaseKeystoneTypeInfo>,
   transformName: (originalFilename: string, extension: string) => MaybePromise<string>,
+  maxImageMetadataBytes: number,
   context: KeystoneContext,
   data: InferValueFromArg<typeof inputArg>
 ): Promise<{
@@ -108,39 +108,55 @@ async function inputResolver(
   }
 
   const upload = await data.upload
-  let filesize = 0
-  const _readable = upload.createReadStream()
-  const [readableForFilesize, _readable2] = teeStream(_readable)
-  const [readableForMetadata, readableForUpload] = teeStream(_readable2)
-  readableForFilesize.on('data', data => {
-    filesize += data.length
-  })
-
-  const buffer = await getBytesFromStream(readableForMetadata, bytesToDetermineImageMetadata)
+  const buffer = await getBytesFromStream(upload.createReadStream(), maxImageMetadataBytes)
   const metadata = getImageMetadata(buffer)
   if (!metadata) {
     throw new Error('File type not found')
   }
-  const id = await transformName(upload.filename, metadata.extension)
-  await storage.put(
-    `${id}.${metadata.extension}`,
-    readableForUpload,
-    {
-      contentType: {
-        png: 'image/png',
-        webp: 'image/webp',
-        gif: 'image/gif',
-        jpg: 'image/jpeg',
-      }[metadata.extension],
+
+  const { extension, height, width } = metadata
+  const id = await transformName(upload.filename, extension)
+  const uploadStream = upload.createReadStream()
+  let filesize = 0
+  const storageStream = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      filesize += chunk.length
+      callback(null, chunk)
     },
-    context
-  )
+  })
+
+  async function putImage() {
+    await storage.put(
+      `${id}.${extension}`,
+      storageStream,
+      {
+        contentType: {
+          png: 'image/png',
+          webp: 'image/webp',
+          gif: 'image/gif',
+          jpg: 'image/jpeg',
+        }[extension],
+      },
+      context
+    )
+    if (!storageStream.readableEnded) {
+      throw new Error('Image storage finished before reading the entire upload')
+    }
+  }
+
+  try {
+    await Promise.all([pipeline(uploadStream, storageStream), putImage()])
+  } finally {
+    uploadStream.destroy()
+    storageStream.destroy()
+  }
+
   return {
     filesize,
     id,
-    extension: metadata.extension,
-    height: metadata.height,
-    width: metadata.width,
+    extension,
+    height,
+    width,
   }
 }
 
@@ -153,7 +169,12 @@ function isValidImageExtension(extension: string): extension is ImageExtension {
 export function image<ListTypeInfo extends BaseListTypeInfo>(
   config: ImageFieldConfig<ListTypeInfo>
 ): FieldTypeFunc<ListTypeInfo> {
-  const { transformName = defaultTransformName } = config
+  const { transformName = defaultTransformName, maxImageMetadataBytes = 64 * 1024 } = config
+  if (!Number.isSafeInteger(maxImageMetadataBytes) || maxImageMetadataBytes <= 0) {
+    throw new Error('maxImageMetadataBytes must be a positive safe integer')
+  }
+  const resolveInput = (data: InferValueFromArg<typeof inputArg>, context: KeystoneContext) =>
+    inputResolver(config.storage, transformName, maxImageMetadataBytes, context, data)
   return meta => {
     const { fieldKey } = meta
 
@@ -213,11 +234,11 @@ export function image<ListTypeInfo extends BaseListTypeInfo>(
       input: {
         create: {
           arg: inputArg,
-          resolve: (data, context) => inputResolver(config.storage, transformName, context, data),
+          resolve: resolveInput,
         },
         update: {
           arg: inputArg,
-          resolve: (data, context) => inputResolver(config.storage, transformName, context, data),
+          resolve: resolveInput,
         },
       },
       output: g.fieldTypeOutput({

@@ -8,6 +8,7 @@ import { expectSingleResolverError, type ContextFromRunner } from '../utils.ts'
 import {
   collectStream,
   inMemoryStorageStrategy,
+  jpegWithMetadata,
   noopStorageStrategy,
   prepareTestFile,
   readTestFile,
@@ -152,51 +153,54 @@ const createItem = async (context: ContextFromRunner<typeof runner>, filename: s
   )
 }
 
+test(
+  'rejects an upload when storage returns before consuming it',
+  getRunner({
+    storage: {
+      ...inMemoryStorageStrategy().storage,
+      async put() {},
+    },
+  })(async ({ context }) => {
+    await expect(createItem(context, 'keystone.jpg')).rejects.toThrow(
+      'Image storage finished before reading the entire upload'
+    )
+  })
+)
+
 {
   const { storage, files } = noopStorageStrategy()
   test(
     'large file with header split into multiple chunks',
     getRunner({ storage })(async ({ context }) => {
-      const image = new Uint8Array(await readTestFile('keystone.jpeg'))
+      const original = await readTestFile('keystone.jpeg')
+      const image = jpegWithMetadata(original, 64 * 1024 - original.length)
       const upload = new Upload()
       const chunkSize = 1024 * 1024
       const chunks = 2000
       // ~2GB
       const totalBytes = chunkSize * chunks + image.byteLength
-      expect(image.byteLength).toBeGreaterThan(1024)
+      let metadataReaderOpened = false
       upload.resolve({
-        createReadStream: () =>
-          Readable.from(
+        createReadStream() {
+          const isMetadataReader = !metadataReaderOpened
+          metadataReaderOpened = true
+          return Readable.from(
             (async function* () {
-              expect(files).toEqual(new Map())
-              yield Buffer.from(image.slice(0, 100))
+              yield image.subarray(0, 1460)
               await wait(1)
-              expect(files).toEqual(new Map())
-              yield Buffer.from(image.slice(100, 1024))
-              await wait(1)
-              expect([...files.values()]).toEqual([
-                {
-                  state: 'uploading',
-                  bytesSeen: 1024,
-                },
-              ])
-              yield Buffer.from(image.slice(1024))
-              await wait(1)
-              expect([...files.values()]).toEqual([
-                {
-                  state: 'uploading',
-                  bytesSeen: image.byteLength,
-                },
-              ])
+              yield image.subarray(1460)
+              if (isMetadataReader) return
+
               for (let i = 0; i < chunks; i++) {
+                await wait(1)
                 expect([...files.values()]).toEqual([
                   { state: 'uploading', bytesSeen: image.byteLength + i * chunkSize },
                 ])
                 yield randomBytes(chunkSize)
-                await wait(1)
               }
             })()
-          ),
+          )
+        },
         filename: 'keystone.jpeg',
         mimetype: 'image/jpeg',
         encoding: 'utf-8',
