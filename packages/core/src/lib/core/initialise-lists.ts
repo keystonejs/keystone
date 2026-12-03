@@ -64,6 +64,7 @@ export type InitialisedAction = {
   access: ResolvedActionAccessControl
   resolve: BaseActions<BaseListTypeInfo>[keyof BaseActions<BaseListTypeInfo>]['resolve']
   graphql: {
+    isEnabled: { one: boolean; many: boolean }
     arguments: {
       name: string
       type: string
@@ -1175,6 +1176,7 @@ function getInitialisedActionGraphql(
   )
 
   return {
+    isEnabled: { one: !action.graphql?.omit?.one, many: !action.graphql?.omit?.many },
     arguments: Object.entries(argumentFields).map(([name, arg]) => ({
       name,
       type: printGraphQLType(arg.type as unknown as GraphQLType),
@@ -1316,13 +1318,17 @@ export function initialiseLists(config: KeystoneConfig): Record<string, Initiali
               ...action.ui.messages,
             },
             itemView: {
-              actionMode: action.ui.itemView?.actionMode ?? 'enabled',
+              actionMode: graphql.isEnabled.one
+                ? (action.ui.itemView?.actionMode ?? 'enabled')
+                : 'hidden',
               navigation: action.ui.itemView?.navigation ?? 'follow',
               hidePrompt: action.ui.itemView?.hidePrompt ?? false,
               hideToast: action.ui.itemView?.hideToast ?? false,
             },
             listView: {
-              actionMode: action.ui.listView?.actionMode ?? 'enabled',
+              actionMode: graphql.isEnabled.many
+                ? (action.ui.listView?.actionMode ?? 'enabled')
+                : 'hidden',
             },
             argSources: getArgSources(action),
           },

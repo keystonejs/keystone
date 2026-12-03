@@ -15,6 +15,12 @@ function getInternalGraphQLSchema(config: KeystoneConfig) {
           {
             ...list,
             graphql: { ...(list.graphql || {}), omit: false },
+            actions: Object.fromEntries(
+              Object.entries(list.actions).map(([key, action]) => [
+                key,
+                { ...action, graphql: { ...action.graphql, omit: undefined } },
+              ])
+            ),
             fields: Object.fromEntries(
               Object.entries(list.fields).map(([fieldKey, field]) => {
                 if (fieldKey.startsWith('__group')) return [fieldKey, field]
