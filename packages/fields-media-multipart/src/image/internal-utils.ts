@@ -2,21 +2,28 @@ import { JPG } from 'image-size/types/jpg'
 import { PNG } from 'image-size/types/png'
 import { WEBP } from 'image-size/types/webp'
 import { GIF } from 'image-size/types/gif'
-import { PassThrough, type Readable } from 'node:stream'
+import { View } from 'image-size/types/view'
+import type { Readable } from 'node:stream'
 
 export function getImageMetadata(bytes: Uint8Array) {
-  for (const [type, checker] of types) {
-    if (checker.validate(bytes)) {
-      const result = checker.calculate(bytes)
-      if (result.width === undefined || result.height === undefined) {
-        return
-      }
-      return {
-        width: result.width,
-        height: result.height,
-        extension: type,
+  const view = View.from(bytes)
+  try {
+    // Call only the supported format handlers so other parsers never inspect uploads.
+    for (const [type, checker] of types) {
+      if (checker.validate(view)) {
+        const result = checker.calculate(view)
+        if (result.width === undefined || result.height === undefined) {
+          return
+        }
+        return {
+          width: result.width,
+          height: result.height,
+          extension: type,
+        }
       }
     }
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
   }
 }
 
@@ -30,29 +37,16 @@ const types = [
 export type ImageExtension = (typeof types)[number][0]
 
 export async function getBytesFromStream(stream: Readable, maxBytes: number): Promise<Buffer> {
-  let chunks: Buffer[] = []
-  for await (const chunk of stream) {
-    maxBytes -= chunk.length
-    chunks.push(chunk)
-    if (maxBytes <= 0) {
-      break
+  const chunks: Buffer[] = []
+  try {
+    for await (const chunk of stream) {
+      const bytes = chunk.subarray(0, maxBytes)
+      chunks.push(bytes)
+      maxBytes -= bytes.length
+      if (maxBytes === 0) break
     }
+    return Buffer.concat(chunks)
+  } finally {
+    stream.destroy()
   }
-  stream.destroy()
-  return Buffer.concat(chunks)
-}
-
-export function teeStream(source: Readable): [Readable, Readable] {
-  const passThrough1 = new PassThrough()
-  const passThrough2 = new PassThrough()
-
-  source.pipe(passThrough1)
-  source.pipe(passThrough2)
-
-  source.on('error', err => {
-    passThrough1.destroy(err)
-    passThrough2.destroy(err)
-  })
-
-  return [passThrough1, passThrough2]
 }
