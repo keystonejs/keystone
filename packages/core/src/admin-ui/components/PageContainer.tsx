@@ -26,7 +26,6 @@ export function PageWrapper(props: HTMLAttributes<HTMLElement>) {
           gridTemplateRows: `${tokenSchema.size.element.xlarge} minmax(0, 1fr)`,
           '&[data-sidebar-collapsed] > main': {
             gridColumn: '1 / -1',
-            gridRow: '2 / 3',
           },
         },
       })}
@@ -86,7 +85,7 @@ function Content(props: HTMLAttributes<HTMLElement>) {
 
         [breakpointQueries.above.mobile]: {
           gridColumn: '2 / 3',
-          gridRow: '2 / 4',
+          gridRow: '2 / 3',
           // Match the sticky toolbar height so it doesn't cover focused fields.
           scrollPaddingBlockEnd: tokenSchema.size.element.xlarge,
         },
@@ -115,9 +114,22 @@ export function PageContainer({ children, header, title }: PageContainerProps) {
       <HStack
         alignItems="center"
         borderBottom="neutral"
-        justifyContent="space-between"
+        gap={{ tablet: 'regular' }}
+        justifyContent={{ mobile: 'space-between', tablet: 'flex-start' }}
         paddingX="xlarge"
       >
+        {setDesktopSidebarCollapsed && (
+          <ActionButton
+            aria-label={isDesktopSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-controls={sidebarId}
+            aria-expanded={!isDesktopSidebarCollapsed}
+            onPress={() => setDesktopSidebarCollapsed(collapsed => !collapsed)}
+            prominence="low"
+            isHidden={{ below: 'tablet' }}
+          >
+            <Icon src={isDesktopSidebarCollapsed ? panelLeftOpenIcon : panelLeftCloseIcon} />
+          </ActionButton>
+        )}
         <Logo />
         <ActionButton
           aria-label={isMobileMenuOpen ? 'Close main menu' : 'Open main menu'}
@@ -153,29 +165,6 @@ export function PageContainer({ children, header, title }: PageContainerProps) {
       >
         <Navigation />
       </Sidebar>
-      {setDesktopSidebarCollapsed && (
-        <HStack
-          alignItems="center"
-          gridColumn="1 / 2"
-          gridRow="3 / 4"
-          height="element.large"
-          isHidden={{ below: 'tablet' }}
-          // Leave room for the Next.js development indicator in the corner.
-          paddingStart={
-            process.env.NODE_ENV === 'development' ? tokenSchema.size.scale[800] : 'large'
-          }
-        >
-          <ActionButton
-            aria-label={isDesktopSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-controls={sidebarId}
-            aria-expanded={!isDesktopSidebarCollapsed}
-            onPress={() => setDesktopSidebarCollapsed(collapsed => !collapsed)}
-            prominence="low"
-          >
-            <Icon src={isDesktopSidebarCollapsed ? panelLeftOpenIcon : panelLeftCloseIcon} />
-          </ActionButton>
-        </HStack>
-      )}
       <Content>{children}</Content>
     </PageWrapper>
   )
