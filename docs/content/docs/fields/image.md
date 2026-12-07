@@ -47,3 +47,4 @@ export default config({
 Options:
 
 - `storage`(required): An object that defines how to upload (`put`), delete (`delete`) and get a URL to the file (`url`).
+- `maxImageMetadataBytes`: The maximum number of bytes inspected to determine image dimensions. Defaults to 64 KiB (65,536 bytes). Increase it to support JPEGs with larger metadata before the frame header.
