@@ -64,6 +64,7 @@ export const lists = {
           // only allow voting from Chrome browsers
           return ua.includes('Chrome')
         },
+        graphql: { omit: { many: true } }, // expose votePost, not votePosts
         // with navigation: 'follow', null redirects to the list view, otherwise to the item view {with the returned item id}
         async resolve({ actionKey, where }, context) {
           console.log(`${actionKey}`, JSON.stringify({ where }))
@@ -85,14 +86,10 @@ export const lists = {
           icon: 'voteIcon',
           messages: {
             success: 'Voted for {itemLabel}',
-            successMany: 'Voted for {countSuccess} {singular|plural}',
           },
           itemView: {
             actionMode: { disabled: { hidden: { equals: true } } },
             hidePrompt: true,
-          },
-          listView: {
-            actionMode: 'hidden',
           },
         },
       }),
@@ -189,6 +186,13 @@ export const lists = {
             actionMode: { disabled: { hidden: { equals: true } } },
           },
         },
+      }),
+      unhide: action({
+        access: allowAll,
+        graphql: { omit: { one: true } }, // expose unhidePosts, not unhidePost
+        resolve: ({ where }, context) =>
+          context.db.Post.updateOne({ where, data: { hidden: false } }),
+        ui: { label: 'Unhide' },
       }),
     },
     ui: {

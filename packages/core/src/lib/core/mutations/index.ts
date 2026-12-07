@@ -848,28 +848,31 @@ export function getMutationsForList(list: InitialisedList) {
       ...Object.fromEntries(
         (function* () {
           for (const action of list.actions) {
-            yield [
-              action.graphql.names.one,
-              g.field({
-                type: list.graphql.types.output,
-                args: {
-                  where: g.arg({
-                    type: g.nonNull(list.graphql.types.uniqueWhere),
-                    defaultValue: defaultUniqueWhereInput,
-                  }),
-                  ...action.graphql.types.arguments,
-                },
-                async resolve(_, { where, ...args }, context, info) {
-                  return await withSpan(
-                    `mutation ${info.fieldName}`,
-                    async () => {
-                      return actionOne({ where, args }, list, context, action)
-                    },
-                    { 'keystone.list': list.listKey, 'keystone.action': action.actionKey }
-                  )
-                },
-              }),
-            ]
+            if (action.graphql.isEnabled.one) {
+              yield [
+                action.graphql.names.one,
+                g.field({
+                  type: list.graphql.types.output,
+                  args: {
+                    where: g.arg({
+                      type: g.nonNull(list.graphql.types.uniqueWhere),
+                      defaultValue: defaultUniqueWhereInput,
+                    }),
+                    ...action.graphql.types.arguments,
+                  },
+                  async resolve(_, { where, ...args }, context, info) {
+                    return await withSpan(
+                      `mutation ${info.fieldName}`,
+                      async () => {
+                        return actionOne({ where, args }, list, context, action)
+                      },
+                      { 'keystone.list': list.listKey, 'keystone.action': action.actionKey }
+                    )
+                  },
+                }),
+              ]
+            }
+            if (!action.graphql.isEnabled.many) continue
             yield [
               action.graphql.names.many,
               g.field({

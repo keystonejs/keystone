@@ -105,7 +105,7 @@ Keystone applies access control using the current context and its session. The f
 
 `sudo()`: Returns a new `Context` that bypasses Keystone access control.
 
-`internal()`: A function which returns a new `Context` object that bypasses `graphql.omit` on lists and fields, allowing you to query and mutate data that is otherwise omitted from the GraphQL API.
+`internal()`: A function which returns a new `Context` object that bypasses `graphql.omit` on lists, fields and actions, allowing you to query and mutate data that is otherwise omitted from the GraphQL API.
 
 `withHeaders(req, res?)`: Creates a context from WHATWG `Headers` and loads its session using `getSession`. Request headers are cloned; response headers are shared with the returned context and its derived contexts. Omitting `res` creates a read-only context for response headers, so session cookies cannot be set.
 
