@@ -1,5 +1,19 @@
 # @keystone-6/core
 
+## 9.0.1
+
+### Patch Changes
+
+- [#10140](https://github.com/keystonejs/keystone/pull/10140) [`61d6f16`](https://github.com/keystonejs/keystone/commit/61d6f1648b3d7f9dc9acef9c143a21d80fb7af83) Thanks [@emmatown](https://github.com/emmatown)! - Fixes `id: null`, `id: { in: null }`, `id: { notIn: null }` not erroring
+
+- [#10135](https://github.com/keystonejs/keystone/pull/10135) [`7eaa74b`](https://github.com/keystonejs/keystone/commit/7eaa74b476159c071c59aaaa19727b621bea1629) Thanks [@emmatown](https://github.com/emmatown)! - Makes select, relationship, multiselect and checkbox fields with `fieldMode: 'read'` show as disabled
+
+- [#10136](https://github.com/keystonejs/keystone/pull/10136) [`9363b37`](https://github.com/keystonejs/keystone/commit/9363b37cdaf7b9437c2d992481d9d309be268559) Thanks [@emmatown](https://github.com/emmatown)! - Enables batching of nested resolvers such as to-one relationships lookups across to-many relationship results
+
+- [#10144](https://github.com/keystonejs/keystone/pull/10144) [`805ac08`](https://github.com/keystonejs/keystone/commit/805ac0892b4547d5221b0ecfd6137744c79ff1de) Thanks [@emmatown](https://github.com/emmatown)! - Fixes duplicate fetches in the Admin UI
+
+- [#10131](https://github.com/keystonejs/keystone/pull/10131) [`4d5a467`](https://github.com/keystonejs/keystone/commit/4d5a467f2f0e2291249f6904b0332d8b34b5a088) Thanks [@emmatown](https://github.com/emmatown)! - Deduplicates `access.read.filter` calls when the same field is used multiple times in a query
+
 ## 9.0.0
 
 ### Major Changes

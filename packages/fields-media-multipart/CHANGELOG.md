@@ -1,5 +1,13 @@
 # @keystone-6/fields-media-multipart
 
+## 1.0.1
+
+### Patch Changes
+
+- [#10145](https://github.com/keystonejs/keystone/pull/10145) [`286ddd8`](https://github.com/keystonejs/keystone/commit/286ddd812e7868091c1b7b2de57e4d1b1e846fcc) Thanks [@emmatown](https://github.com/emmatown)! - Fix image uploads with the latest `image-size` release
+
+- [#10145](https://github.com/keystonejs/keystone/pull/10145) [`286ddd8`](https://github.com/keystonejs/keystone/commit/286ddd812e7868091c1b7b2de57e4d1b1e846fcc) Thanks [@emmatown](https://github.com/emmatown)! - Fixes image uploads with JPEG dimensions beyond the first 1 KiB. The metadata read now defaults to 64 KiB and can be configured per field with `maxImageMetadataBytes`.
+
 ## 1.0.0
 
 ### Minor Changes
