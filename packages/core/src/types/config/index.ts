@@ -38,6 +38,17 @@ export type KeystoneConfigPre<TypeInfo extends BaseKeystoneTypeInfo = BaseKeysto
     prismaClientOptions: () => NonNullable<TypeInfo['prismaClientOptions']>
     onConnect?: (context: KeystoneContext<TypeInfo>) => Promise<void>
     idField?: IdFieldConfig
+    batch?: {
+      /**
+       * Concurrent GraphQL single-item queries and `context.db.<List>.findOne` calls on the same
+       * context and list can batch lookups on some unique fields.
+       * Batching requires binary equality on unique text columns otherwise the correct results won't be returned.
+       * **MySQL's default case-insensitive collation is unsafe for batching.**
+       * Each list can override this setting with its own `db.batch.one`.
+       * @default false
+       */
+      one?: boolean
+    }
     /** Require declared item field selections for generated operations and Admin UI item view callbacks. */
     requireItemSelection?: boolean
     prismaClientPath?: string
@@ -173,7 +184,9 @@ export type KeystoneConfigPre<TypeInfo extends BaseKeystoneTypeInfo = BaseKeysto
 
 export type KeystoneConfig<TypeInfo extends BaseKeystoneTypeInfo = BaseKeystoneTypeInfo> = {
   types: KeystoneConfigPre<TypeInfo>['types']
-  db: Required<KeystoneConfigPre<TypeInfo>['db']>
+  db: Required<KeystoneConfigPre<TypeInfo>['db']> & {
+    batch: { one: boolean }
+  }
   graphql: NonNullable<KeystoneConfigPre<TypeInfo>['graphql']> & {
     path: string
   }

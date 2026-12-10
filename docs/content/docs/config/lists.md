@@ -285,6 +285,7 @@ Options:
   The default across all lists can be changed at the root-level `db.idField` config.
   If you are using `autoincrement`, you can also specify `type: 'BigInt'` on PostgreSQL and MySQL to use BigInts.
 - `map`: Adds a [Prisma `@@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map-1) attribute to the Prisma model for this list which specifies a custom database table name for the list, instead of using the list key
+- `batch.one` (default: the global `db.batch.one` value): Override [single-item query batching](./config#db) for this list.
 - `requireItemSelection` (default: the global `db.requireItemSelection` value, or `false`): Require that all functions that accept an `item` use the appropriate API to select the particular fields like `selectItem`, `g.itemField` or `g.fieldTypeOutput`.
 
 ```typescript

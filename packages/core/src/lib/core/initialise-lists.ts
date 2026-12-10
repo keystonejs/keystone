@@ -52,6 +52,7 @@ import {
   parseListAccessControl,
 } from './access-control.ts'
 import { assertFieldsValid } from './field-assertions.ts'
+import { canBatchFindOneField } from './queries/find-one-batch.ts'
 import { outputTypeField } from './queries/output-field.ts'
 import { addCallbackFields, itemFieldColumns } from './queries/select.ts'
 import { mutationSelections, type MutationSelections } from './mutations/select.ts'
@@ -241,6 +242,7 @@ export type InitialisedList = {
   }
 
   prisma: {
+    findOneBatchFields: ReadonlySet<string> | undefined
     requireItemSelection: boolean
     types: GraphQLNames // TODO: not completely appropriate, but what is used for now
     listKey: string
@@ -753,6 +755,8 @@ function getListsWithInitialisedFields(
     const { listKey } = listConfig
     const intermediateList = intermediateLists[listKey]
     const fieldAccessDefault = listConfig.fieldDefaults?.access
+    const batchOne = listConfig.db.batch?.one ?? config.db.batch.one
+    const findOneBatchFields = batchOne ? new Set<string>() : undefined
     const resultFields: Record<string, InitialisedField> = {}
     const groups: GroupInfo<BaseListTypeInfo>[] = []
     const fieldKeys = Object.keys(listConfig.fields)
@@ -790,6 +794,10 @@ function getListsWithInitialisedFields(
         listKey,
         fieldKey,
       })
+
+      if (findOneBatchFields && canBatchFindOneField(fieldKey, f.dbField)) {
+        findOneBatchFields.add(fieldKey)
+      }
 
       const isEnabledField = getIsEnabledField(
         f,
@@ -907,6 +915,7 @@ function getListsWithInitialisedFields(
       },
 
       prisma: {
+        findOneBatchFields: findOneBatchFields?.size ? findOneBatchFields : undefined,
         requireItemSelection: listConfig.db.requireItemSelection ?? config.db.requireItemSelection,
         types: {
           ...names.graphql.names,

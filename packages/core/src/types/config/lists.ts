@@ -546,6 +546,13 @@ export type IdFieldConfig =
   | { kind: 'number'; type: 'Int' | 'BigInt' }
 
 export type ListDBConfig = {
+  batch?: {
+    /**
+     * Override findOne batching for this list.
+     * Defaults to the global `db.batch.one` value.
+     */
+    one?: boolean
+  }
   /** Override the global `db.requireItemSelection` setting for this list. */
   requireItemSelection?: boolean
   /**

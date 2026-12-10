@@ -17,19 +17,7 @@ import { accessControlledFilter } from '../where-inputs.ts'
 import * as queries from './resolvers.ts'
 import { addSelection } from '../../../types/item-selection.ts'
 import { getOutputFieldRequirements } from './select.ts'
-
-// On Node, include promise continuations before dispatching. Other runtimes
-// can dispatch in an immediate or timer when they don't provide nextTick.
-const scheduleBatch: (callback: () => void) => void =
-  typeof process === 'object' && typeof process.nextTick === 'function'
-    ? callback => {
-        Promise.resolve().then(() => process.nextTick(callback))
-      }
-    : typeof setImmediate === 'function'
-      ? setImmediate
-      : callback => {
-          setTimeout(callback)
-        }
+import { scheduleBatch } from './schedule-batch.ts'
 
 // GraphQL shares its fragment map within one execution and its field nodes across
 // items resolving the same selection. Release those results together for to-one batching.
