@@ -1,6 +1,6 @@
 {
   "name": "@keystone-6/fields-media-multipart",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Keystone image and file fields with GraphQL multipart uploads",
   "license": "MIT",
   "type": "module",
