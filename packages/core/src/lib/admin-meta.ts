@@ -306,6 +306,7 @@ export function createAdminMeta(
 
     // populate .actions
     for (const action of list.actions) {
+      if (!action.graphql.isEnabled.one && !action.graphql.isEnabled.many) continue
       listMeta.actions.push({
         // ActionMeta
         key: action.actionKey,
@@ -335,7 +336,10 @@ export function createAdminMeta(
               }
             })(),
           })),
-          names: action.graphql.names,
+          names: {
+            ...action.graphql.names,
+            many: action.graphql.isEnabled.many ? action.graphql.names.many : null,
+          },
         },
 
         // ActionMetaSource_

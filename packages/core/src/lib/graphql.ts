@@ -86,7 +86,18 @@ export function createGraphQLSchema(
   )
 
   // merge in the user defined graphQL API
-  const schema = config.graphql?.extendGraphqlSchema?.(graphQLSchema) ?? graphQLSchema
+  let schema = config.graphql?.extendGraphqlSchema?.(graphQLSchema) ?? graphQLSchema
+  // An extension can supply the only mutation. Drop an empty root after extensions run.
+  const mutation = schema.getMutationType()
+  if (mutation && !Object.keys(mutation.getFields()).length) {
+    const schemaConfig = schema.toConfig()
+    schema = new GraphQLSchema({
+      ...schemaConfig,
+      mutation: null,
+      types: schemaConfig.types.filter(type => type !== mutation),
+    })
+  }
+
   const missing: string[] = []
   for (const list of Object.values(lists)) {
     const outputType = schema.getType(list.graphql.types.output.name)

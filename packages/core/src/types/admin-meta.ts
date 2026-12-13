@@ -128,8 +128,9 @@ export type ActionMeta = {
       source: ActionArgumentSourceMeta<any>
     }[]
     names: {
+      /** Also names the bulk input type, even when the single-item mutation is omitted. */
       one: string
-      many: string
+      many: string | null
     }
   }
 

@@ -118,8 +118,9 @@ Each action accepts the following options:
 - `access` (**required**): An access control function that determines who can use this action. Receives `{ context, session, listKey, actionKey }`.
 - `resolve` (**required**): The function that performs the action. Receives `{ listKey, actionKey, where }` and `context`. Should return the updated item or `null`.
 - `graphql`: Options for the GraphQL schema output.
-  - `singular`: Override the name of the singular mutation (default: `{action}{list.graphql.singular}`, e.g. `votePost`).
+  - `singular`: Override the name of the singular mutation (default: `{action}{list.graphql.singular}`, e.g. `votePost`). This also names the bulk input type (e.g. `VotePostArgs`), even when the singular mutation is omitted.
   - `plural`: Override the name of the plural mutation (default: `{action}{list.graphql.plural}`, e.g. `votePosts`).
+  - `omit`: Set `one: true` to omit the single-item mutation from public GraphQL and the Admin UI item view. Set `many: true` to omit the bulk mutation and list-view action. Both default to `false`. Set both to `true` to keep the action only in the internal GraphQL schema.
   - `description` (default: `undefined`): Sets the description of the associated GraphQL type in the GraphQL schema output.
 - `ui` (**required**): Controls how the action appears in the Admin UI.
   - `label` (**required**): The label shown on the action button.

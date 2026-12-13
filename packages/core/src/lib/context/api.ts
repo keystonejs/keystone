@@ -9,11 +9,11 @@ export function getDbFactory(
   prismaModelSelection: Readonly<Record<string, true>>
 ) {
   const queryType = schema.getQueryType()!
-  const mutationType = schema.getMutationType()!
+  const mutationType = schema.getMutationType()
 
   function f(operation: 'query' | 'mutation', fieldName: string) {
     const rootType = operation === 'query' ? queryType : mutationType
-    const field = rootType.getFields()[fieldName]
+    const field = rootType?.getFields()[fieldName]
     if (field) return makeContextDbFn(field, list, prismaModelSelection)
 
     // if omitted

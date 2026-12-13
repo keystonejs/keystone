@@ -74,6 +74,12 @@ export type Action<
      * @default {action}{list.graphql.plural}
      */
     plural?: string
+    omit?: {
+      /** Omit the single-item mutation from the public GraphQL schema and the Admin UI item view. */
+      one?: boolean
+      /** Omit the bulk mutation from the public GraphQL schema and the Admin UI list view. */
+      many?: boolean
+    }
     /**
      * The description added to the GraphQL schema
      * @default empty

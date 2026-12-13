@@ -138,15 +138,11 @@ type Mutation {
   deletePost(where: PostWhereUniqueInput!): Post
   deletePosts(where: [PostWhereUniqueInput!]!): [Post]
   votePost(where: PostWhereUniqueInput!): Post
-  votePosts(data: [VotePostArgs!]!): [Post]
   reportAPost(where: PostWhereUniqueInput!): Post
   reportSomePosts(data: [ReportAPostArgs!]!): [Post]
   hideWithReasonPost(where: PostWhereUniqueInput!, reason: String!): Post
   hideWithReasonPosts(data: [HideWithReasonPostArgs!]!): [Post]
-}
-
-input VotePostArgs {
-  where: PostWhereUniqueInput!
+  unhidePosts(data: [UnhidePostArgs!]!): [Post]
 }
 
 input ReportAPostArgs {
@@ -156,6 +152,10 @@ input ReportAPostArgs {
 input HideWithReasonPostArgs {
   where: PostWhereUniqueInput!
   reason: String!
+}
+
+input UnhidePostArgs {
+  where: PostWhereUniqueInput!
 }
 
 type Query {
