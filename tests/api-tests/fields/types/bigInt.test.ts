@@ -3,6 +3,7 @@ import { list } from '@keystone-6/core'
 import { allowAll } from '@keystone-6/core/access'
 import { bigInt } from '@keystone-6/core/fields'
 import { setupTestRunner } from '../../test-runner.ts'
+import { dbProvider } from '../../utils.ts'
 import { orderableFilterTests, filterTests, uniqueEqualityFilterTest } from './utils.ts'
 import { mutation } from '../../run-field.ts'
 
@@ -19,6 +20,45 @@ for (const isNullable of [true, false]) {
       orderableFilterTests(match, values, isNullable)
     })
     uniqueEqualityFilterTest(bigInt({ db: { isNullable }, isIndexed: 'unique' }), values)
+  })
+}
+
+if (dbProvider === 'postgresql') {
+  describe('bigInt with an autoincrement default', () => {
+    const runner = setupTestRunner({
+      config: {
+        lists: {
+          Test: list({
+            access: allowAll,
+            fields: {
+              value: bigInt({ defaultValue: { kind: 'autoincrement' }, db: { isNullable: false } }),
+            },
+          }),
+        },
+      },
+    })
+
+    test(
+      'assigns consecutive values when omitted on create',
+      runner(async ({ context }) => {
+        const { createTest } = mutation(context)
+        await expect(createTest({ data: {}, query: 'value' })).resolves.toEqual({ value: '1' })
+        await expect(createTest({ data: {}, query: 'value' })).resolves.toEqual({ value: '2' })
+      })
+    )
+
+    test(
+      'rejects explicit null on create and update',
+      runner(async ({ context }) => {
+        const { createTest, updateTest } = mutation(context)
+        const data = { value: null }
+        await expect(createTest({ data, query: 'id' })).rejects.toThrow('Test.value: missing value')
+        const { id } = await createTest<{ id: string }>({ data: {}, query: 'id' })
+        await expect(updateTest({ where: { id }, data, query: 'id' })).rejects.toThrow(
+          'Test.value: missing value'
+        )
+      })
+    )
   })
 }
 
