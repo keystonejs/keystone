@@ -51,7 +51,6 @@ export function makeValidateHook<ListTypeInfo extends BaseListTypeInfo>(
 ) {
   const dbNullable = resolveDbNullable(config.validation, config.db)
   const mode = dbNullable ? ('optional' as const) : ('required' as const)
-  const valueRequired = (config.validation?.isRequired || !dbNullable) && !hasPrismaDefaultValue
 
   assertReadIsNonNullAllowed(meta, config, dbNullable)
   const addValidation = config.db?.isNullable === false || config.validation?.isRequired
@@ -59,14 +58,12 @@ export function makeValidateHook<ListTypeInfo extends BaseListTypeInfo>(
     const validate = async function (args) {
       const { operation, addValidationError, resolvedData } = args
 
-      if (valueRequired) {
-        const value = resolvedData?.[meta.fieldKey]
-        if (
-          (operation === 'create' && value === undefined) ||
-          ((operation === 'create' || operation === 'update') && value === null)
-        ) {
-          addValidationError(`missing value`)
-        }
+      const value = resolvedData?.[meta.fieldKey]
+      if (
+        (operation === 'create' && value === undefined && !hasPrismaDefaultValue) ||
+        ((operation === 'create' || operation === 'update') && value === null)
+      ) {
+        addValidationError(`missing value`)
       }
 
       await f?.(args)
