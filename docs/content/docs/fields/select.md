@@ -16,6 +16,8 @@ Options:
   `label` is a string to be displayed in the Admin UI.
   `value` is either a `string` (for `{ type: 'string' }` or `{ type: 'enum' }`), or a `number` (for `{ type: 'integer' }`).
   The `value` will be used in the GraphQL API and stored in the database.
+  For `{ type: 'enum' }`, values must be valid GraphQL enum names. They must start with an ASCII letter or underscore and can contain ASCII letters, digits, and underscores.
+  Names beginning with `__` and the values `true`, `false`, and `null` are reserved. Labels can still contain punctuation and spaces.
 - `defaultValue` (default: `undefined`): This value will be used for the field when creating items if no explicit value is set.
 - `db.map`: Adds a [Prisma `@map`](https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#map) attribute to this field which changes the column name in the database
 - `db.isNullable` (default: `validation.isRequired ? false : true`): If `false` then this field will be made non-nullable in the database and it will never be possible to set as `null`.
@@ -47,10 +49,10 @@ export default config({
         someFieldName: select({
           type: 'enum',
           options: [
-            { label: '...', value: '...' },
-            /* ... */
+            { label: '-', value: 'none' },
+            { label: 'Dev.to', value: 'dev_to' },
           ],
-          defaultValue: '...',
+          defaultValue: 'none',
           db: { map: 'my_select' },
           validation: { isRequired: true, },
           isIndexed: 'unique',

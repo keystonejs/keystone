@@ -1,3 +1,4 @@
+import { assertEnumValueName } from 'graphql/index.js'
 import { g } from '../../../index.ts'
 import { humanize } from '../../../lib/utils.ts'
 import type { SimpleFieldTypeInfo } from '../../../types/index.ts'
@@ -166,6 +167,20 @@ export function select<ListTypeInfo extends BaseListTypeInfo>(
     if (config.type === 'enum') {
       const enumName = `${meta.listKey}${humanize(meta.fieldKey).replace(/ /g, '')}Type`
       const enumValues = options.map(x => `${x.value}`)
+
+      for (const value of enumValues) {
+        try {
+          assertEnumValueName(value)
+          if (value.startsWith('__')) {
+            throw new Error('GraphQL reserves names beginning with "__" for introspection')
+          }
+        } catch (cause) {
+          throw new Error(
+            `${meta.listKey}.${meta.fieldKey}: invalid GraphQL enum option value ${JSON.stringify(value)}`,
+            { cause }
+          )
+        }
+      }
 
       const graphQLType = g.enum({
         name: enumName,
