@@ -71,7 +71,11 @@ export function calendarDay<ListTypeInfo extends BaseListTypeInfo>(
         typeof defaultValue === 'string'
           ? {
               kind: 'literal',
-              value: defaultValue,
+              // Prisma requires DateTime defaults to be full RFC 3339 date-time strings,
+              // even for native date columns
+              value: usesNativeDateType
+                ? dateStringToDateObjectInUTC(defaultValue).toISOString()
+                : defaultValue,
             }
           : undefined,
       map: config.db?.map,
