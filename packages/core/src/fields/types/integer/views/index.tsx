@@ -140,7 +140,7 @@ export function controller(
           if (type === 'equals' && value === null) {
             return [{ type: 'empty', value: null }]
           }
-          if (!value) return []
+          if (value == null) return []
           if (type === 'equals') return { type: 'equals', value }
           if (type === 'not') {
             if (value?.equals === null) return { type: 'not_empty', value: null }
