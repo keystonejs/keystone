@@ -1,4 +1,4 @@
-import { list } from '@keystone-6/core'
+import { action, list } from '@keystone-6/core'
 import { allowAll } from '@keystone-6/core/access'
 import { checkbox, relationship, text, timestamp } from '@keystone-6/core/fields'
 import { select } from '@keystone-6/core/fields'
@@ -27,6 +27,19 @@ export const lists = {
       isComplete: checkbox(),
       assignedTo: relationship({ ref: 'Person.tasks', many: false }),
       finishBy: timestamp(),
+    },
+    actions: {
+      complete: action({
+        access: allowAll,
+        async resolve({ where }, context) {
+          return await context.db.Task.updateOne({ where, data: { isComplete: true } })
+        },
+        ui: {
+          label: 'Complete',
+          messages: { successMany: 'Completed {countSuccess} {singular|plural}' },
+          listView: { actionMode: 'enabled' },
+        },
+      }),
     },
   }),
   Person: list({
