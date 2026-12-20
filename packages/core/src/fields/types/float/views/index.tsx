@@ -28,6 +28,14 @@ type Validation = {
   max: number | null
 }
 
+// parseFloat('2,75') is 2 and parseFloat('3 apples') is 3, so check the whole string
+const FLOAT_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
+
+function parseFloatValue(input: string) {
+  const trimmed = input.trim()
+  return FLOAT_PATTERN.test(trimmed) ? Number(trimmed) : NaN
+}
+
 function validate_(
   value: Value,
   validation: Validation,
@@ -38,8 +46,8 @@ function validate_(
   if (kind === 'update' && value.initial === null && input === null) return
   if (isRequired && input === null) return `${label} is required`
   if (typeof input !== 'string') return
-  const v = parseFloat(input)
-  if (Number.isNaN(v)) return `${label} is not a valid float`
+  const v = parseFloatValue(input)
+  if (!Number.isFinite(v)) return `${label} is not a valid float`
   if (validation.min != null && v < validation.min)
     return `${label} must be greater than or equal to ${validation.min}`
   if (validation.max != null && v > validation.max)
@@ -71,7 +79,8 @@ export function controller(
       initial: data[config.fieldKey],
     }),
     serialize: value => {
-      const v = value.value !== null ? parseFloat(value.value) : null
+      // GraphQL returns numbers for saved floats, while the text field returns strings.
+      const v = typeof value.value === 'string' ? parseFloatValue(value.value) : value.value
       return { [config.fieldKey]: Number.isFinite(v) ? v : null }
     },
     filter: {
