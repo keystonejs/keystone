@@ -208,7 +208,10 @@ export function select<ListTypeInfo extends BaseListTypeInfo>(
         uniqueWhere: isIndexed === 'unique' ? { arg: g.arg({ type: g.String }) } : undefined,
         where: {
           arg: g.arg({ type: filters[meta.provider].String[mode] }),
-          resolve: mode === 'required' ? undefined : filters.resolveString,
+          resolve:
+            mode === 'required'
+              ? val => filters.resolveRequiredStringFilter(meta.provider, val)
+              : val => filters.resolveString(meta.provider, val),
         },
         create: {
           arg: g.arg({
