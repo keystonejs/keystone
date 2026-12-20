@@ -159,7 +159,15 @@ export function text<ListTypeInfo extends BaseListTypeInfo>(
           arg: g.arg({
             type: filters[meta.provider].String[mode],
           }),
-          resolve: mode === 'required' ? undefined : filters.resolveString,
+          resolve:
+            meta.provider === 'sqlite'
+              ? val => {
+                  const prepared = filters.prepareSqliteStringFilter(val)
+                  return mode === 'required' ? prepared : filters.resolveString(prepared)
+                }
+              : mode === 'required'
+                ? undefined
+                : filters.resolveString,
         },
         create: {
           arg: g.arg({

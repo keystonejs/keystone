@@ -21,6 +21,37 @@ for (const isNullable of [true, false]) {
         match(differentCases, { ...addModeOnPostgres, not: { equals: differentCases[3] } }, [0, 4])
       }
 
+      if (dbProvider === 'sqlite') {
+        const wildcardValues = [
+          'Sale 50% off',
+          'Sale 500 units',
+          'Sale 5000 units',
+          'Sale v_1 pack',
+          'Sale v21 pack',
+          '50% off',
+          '50 units',
+          'pack v_1',
+          'pack v21',
+          'Sale v\\_1 pack',
+          'Sale v\\21 pack',
+          ...(isNullable ? [null] : []),
+        ]
+        match(wildcardValues, { contains: '50%' }, [0, 5])
+        match(wildcardValues, { contains: 'v_1' }, [3, 7])
+        match(wildcardValues, { contains: '%' }, [0, 5])
+        match(wildcardValues, { contains: '_' }, [3, 7, 9])
+        match(wildcardValues, { contains: '\\' }, [9, 10])
+        match(wildcardValues, { contains: '\\_1' }, [9])
+        match(wildcardValues, { equals: 'Sale 50% off' }, [0])
+        match(wildcardValues, { startsWith: '50%' }, [5])
+        match(wildcardValues, { endsWith: 'v_1' }, [7])
+        match(
+          wildcardValues,
+          { not: { contains: '50%' } },
+          wildcardValues.map((_, index) => index).filter(index => index !== 0 && index !== 5)
+        )
+      }
+
       const forPartials = ['', 'other', 'FOOBAR', 'fooBAR', 'foobar'] as const
 
       if (dbProvider === 'postgresql') {
