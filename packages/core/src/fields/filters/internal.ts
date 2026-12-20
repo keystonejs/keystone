@@ -1,3 +1,5 @@
+import { markSqliteLikePattern } from '../../lib/sqlite-like.ts'
+
 export * as postgresql from './providers/postgresql.ts'
 export * as sqlite from './providers/sqlite.ts'
 export * as mysql from './providers/mysql.ts'
@@ -22,6 +24,19 @@ type CommonFilter<T> = {
   startsWith?: T | null
   endsWith?: T | null
   not?: CommonFilter<T> | null
+}
+
+export function prepareSqliteStringFilter(
+  val: CommonFilter<string> | null
+): CommonFilter<string> | null {
+  if (val === null) return null
+  const prepared = { ...val }
+  for (const key of ['contains', 'startsWith', 'endsWith'] as const) {
+    const value = prepared[key]
+    if (typeof value === 'string') prepared[key] = markSqliteLikePattern(value)
+  }
+  if (prepared.not != null) prepared.not = prepareSqliteStringFilter(prepared.not)
+  return prepared
 }
 
 function internalResolveFilter(

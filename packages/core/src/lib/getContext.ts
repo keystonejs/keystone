@@ -4,6 +4,7 @@ import { createContext } from './context/createContext.ts'
 import { initialiseLists, type InitialisedList } from './core/initialise-lists.ts'
 import { toBase64Url, toHex } from './encoding.ts'
 import { createGraphQLSchema } from './graphql.ts'
+import { wrapSqliteLikeAdapter } from './sqlite-like.ts'
 
 function getInternalGraphQLSchema(config: KeystoneConfig) {
   const withoutOmit: KeystoneConfig = {
@@ -114,9 +115,19 @@ export function createContextSystem(config: KeystoneConfig) {
       }
       const prismaClient =
         existingPrismaClient ??
-        config.db.extendPrismaClient(
-          injectNewDefaults(new PM.PrismaClient(config.db.prismaClientOptions()), lists)
-        )
+        (() => {
+          const options = config.db.prismaClientOptions()
+          if (config.db.provider === 'sqlite' && !options.adapter) {
+            throw new Error('SQLite requires a Prisma driver adapter for literal text filters')
+          }
+          const clientOptions =
+            config.db.provider === 'sqlite'
+              ? { ...options, adapter: wrapSqliteLikeAdapter(options.adapter) }
+              : options
+          return config.db.extendPrismaClient(
+            injectNewDefaults(new PM.PrismaClient(clientOptions), lists)
+          )
+        })()
       const context = createContext({
         config,
         lists,
