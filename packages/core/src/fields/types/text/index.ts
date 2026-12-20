@@ -159,7 +159,10 @@ export function text<ListTypeInfo extends BaseListTypeInfo>(
           arg: g.arg({
             type: filters[meta.provider].String[mode],
           }),
-          resolve: mode === 'required' ? undefined : filters.resolveString,
+          resolve:
+            mode === 'required'
+              ? val => filters.resolveRequiredStringFilter(meta.provider, val)
+              : val => filters.resolveString(meta.provider, val),
         },
         create: {
           arg: g.arg({
