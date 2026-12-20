@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import type { Browser, Page } from 'playwright'
 
-import { adminUITests, deleteAllData, makeGqlRequest } from './utils.ts'
+import { adminUITests, deleteAllData, generateDataArray, makeGqlRequest } from './utils.ts'
 
 adminUITests('./tests/test-projects/crud-notifications', browserType => {
   let browser: Browser = undefined as any
@@ -97,6 +97,55 @@ adminUITests('./tests/test-projects/crud-notifications', browserType => {
       .locator('[role=alertdialog][aria-modal=false]:has-text("Deleted 25 tasks.")')
       .waitFor()
   })
+
+  test.each(['Select task 00', 'Select All'])(
+    'List actions ignore the previous page after %s',
+    async selection => {
+      // hack for gql syntax highlighting
+      const gql = String.raw
+      await makeGqlRequest(
+        gql`
+          mutation CreateTaskItems($data: [TaskCreateInput!]!) {
+            createTasks(data: $data) {
+              id
+            }
+          }
+        `,
+        {
+          data: generateDataArray(key => ({ label: `task ${String(key).padStart(2, '0')}` }), 55),
+        }
+      )
+      await page.goto('http://localhost:3000/tasks?sortBy=label&page=1&pageSize=50')
+      await page.getByRole('checkbox', { name: 'Select task 00' }).waitFor()
+      await page.getByRole('checkbox', { name: selection }).click()
+      const complete = page.getByRole('button', { name: 'Complete' })
+      await complete.waitFor()
+
+      await page.getByRole('button', { name: 'Next page' }).click()
+      await page.getByRole('checkbox', { name: 'Select task 50' }).waitFor()
+      await complete.waitFor({ state: 'detached', timeout: 5000 })
+
+      const header = page.getByRole('checkbox', { name: 'Select All', checked: false })
+      expect(await header.count()).toBe(1)
+      await page.getByRole('checkbox', { name: 'Select task 50' }).click()
+      await complete.click()
+      expect(await page.getByRole('alertdialog').innerText()).toContain('Complete 1 task')
+      await page.getByRole('button', { name: 'Yes, complete 1 task' }).click()
+      const alertDialog = page.locator('[role=alertdialog][aria-modal=false]')
+      await alertDialog.waitFor()
+      expect(await alertDialog.innerText()).toBe('Completed 1 task')
+
+      const data = await makeGqlRequest(gql`
+        query {
+          tasks(where: { isComplete: { equals: true } }) {
+            label
+          }
+        }
+      `)
+      expect(data.tasks).toEqual([{ label: 'task 50' }])
+    }
+  )
+
   afterAll(async () => {
     await browser.close()
   })

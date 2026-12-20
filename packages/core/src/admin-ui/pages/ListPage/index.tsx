@@ -497,9 +497,11 @@ export function ListPage({ listKey }: ListPageProps) {
     }
   }, [data])
 
-  const selectedItemIds = (
-    selectedItems === 'all' ? (data?.items?.map(item => item.id) ?? []) : Array.from(selectedItems)
-  ).map(String)
+  // A page change must not carry Select All over to a different set of rows.
+  useEffect(() => {
+    setSelectedItems(new Set())
+  }, [currentPage, pageSize, filters, searchString, sort])
+
   const isEmpty = Boolean(data?.count === 0 && !isConstrained)
   const headers = columns
     .map(column => {
@@ -561,10 +563,12 @@ export function ListPage({ listKey }: ListPageProps) {
         ]),
   ]
   const selectionMode = actionsList.length > 0 ? 'multiple' : 'none'
-  const selectedRows = useMemo(
-    () => data?.items?.filter(item => selectedItemIds.includes(String(item.id))) ?? [],
-    [data?.items, selectedItemIds]
-  )
+  const selectedRows = useMemo(() => {
+    const items = data?.items ?? []
+    if (selectedItems === 'all') return items
+    const byId = new Map(items.map(item => [String(item.id), item]))
+    return Array.from(selectedItems, id => byId.get(String(id))).filter(item => item !== undefined)
+  }, [data?.items, selectedItems])
   const actionConditionalFilterFields = useMemo(
     () => pick(list.fields, actionConditionalFilterFieldKeys),
     [actionConditionalFilterFieldKeys, list.fields]
@@ -737,7 +741,7 @@ export function ListPage({ listKey }: ListPageProps) {
           </TableView>
 
           <ActionBar
-            selectedItemCount={selectedItemIds.length}
+            selectedItemCount={selectedRows.length}
             onClearSelection={() => setSelectedItems(new Set())}
             UNSAFE_className={css({
               // TODO: update in @keystar/ui package
@@ -791,8 +795,7 @@ export function ListPage({ listKey }: ListPageProps) {
             .map(action => {
               return (
                 <ActionItemsDialog
-                  itemIds={selectedItemIds}
-                  items={data?.items ?? []}
+                  items={selectedRows}
                   action={action}
                   list={list}
                   onSuccess={remaining => {
@@ -926,19 +929,18 @@ type ActionErrorResult = {
 
 function ActionItemsDialog({
   list,
-  itemIds,
   items,
   onSuccess,
   onErrors,
   action,
 }: {
   list: ListMeta
-  itemIds: string[]
   items: Record<string, unknown>[]
   onSuccess: (remaining: Set<string>) => void
   onErrors: (result: ActionErrorResult) => void
   action: ActionMeta
 }) {
+  const itemIds = items.map(item => String(item.id))
   const actionMutation =
     action.key === 'delete'
       ? gql`mutation($where: [${list.graphql.names.whereUniqueInputName}!]!) {
@@ -963,14 +965,10 @@ function ActionItemsDialog({
           action.key === 'delete'
             ? { where: itemIds.map(id => ({ id })) }
             : {
-                data: itemIds.flatMap(id => {
-                  const row = items.find(item => String(item.id) === id)
-                  if (!row) {
-                    return []
-                  }
+                data: items.map(row => {
                   const deserialized = deserializeItemToValue(list.fields, row)
                   const args = getActionArguments(list, action, deserialized, actionArgValue)
-                  return { where: { id }, ...args }
+                  return { where: { id: String(row.id) }, ...args }
                 }),
               },
       })
