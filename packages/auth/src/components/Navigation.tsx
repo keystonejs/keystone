@@ -1,5 +1,4 @@
-import { useEffect, useMemo } from 'react'
-import { useEffectEvent } from 'react-aria/private/utils/useEffectEvent'
+import { useMemo } from 'react'
 
 import { ActionButton } from '@keystar/ui/button'
 import { Divider } from '@keystar/ui/layout'
@@ -7,6 +6,7 @@ import { TooltipTrigger, Tooltip } from '@keystar/ui/tooltip'
 import { Text } from '@keystar/ui/typography'
 
 import {
+  useApolloClient,
   useQuery,
   useMutation,
   gql,
@@ -77,17 +77,28 @@ const END_SESSION = gql`
 
 function SignoutButton({ authItemLabel }: { authItemLabel: string }) {
   const navigate = useNavigate()
-  const [endSession, { data }] = useMutation(END_SESSION)
-  const navigateToSignin = useEffectEvent(() => navigate('/signin'))
-  useEffect(() => {
-    if (data?.endSession) {
-      navigateToSignin()
+  const client = useApolloClient()
+  const [endSession] = useMutation(END_SESSION)
+
+  const onPress = async () => {
+    try {
+      const { data } = await endSession()
+      if (data?.endSession) {
+        // Clear the Apollo cache before navigating so that data loaded for
+        // the signed-out user (identity, counts, previously viewed items)
+        // is not retained in this tab for the next person who uses it,
+        // whether they press Back or sign in as a different user.
+        await client.clearStore()
+        navigate('/signin')
+      }
+    } catch (e) {
+      console.error(e)
     }
-  }, [data])
+  }
 
   return (
     <TooltipTrigger>
-      <ActionButton onPress={() => endSession()}>Sign out</ActionButton>
+      <ActionButton onPress={onPress}>Sign out</ActionButton>
       <Tooltip>
         <Text>
           Signed in as <strong>{authItemLabel}</strong>
