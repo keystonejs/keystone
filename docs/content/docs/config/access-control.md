@@ -193,7 +193,7 @@ export default config({
         isReadable: checkbox(),
         isUpdatable: checkbox(),
         isDeletable: checkbox(),
-      }
+      },
       access: {
         filter: {
           query: ({ session, context, listKey, operation, kind }) => {
