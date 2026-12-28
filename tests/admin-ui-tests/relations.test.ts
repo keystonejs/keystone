@@ -11,7 +11,7 @@ adminUITests('./tests/test-projects/basic', browserType => {
 
   beforeAll(async () => {
     browser = await browserType.launch()
-    page = await browser.newPage()
+    page = await browser.newPage({ locale: 'en-US' })
   })
 
   test('Creating related item does not submit main form', async () => {
@@ -47,6 +47,47 @@ adminUITests('./tests/test-projects/basic', browserType => {
     await page.getByRole('textbox', { name: 'Label' }).click()
     await expect(page.getByRole('combobox', { name: 'Assigned To' })).toHaveValue('A user')
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  test('item actions are available after reselecting the original relationship', async () => {
+    const reviewer = `Reviewer ${crypto.randomUUID()}`
+    const { createTask } = await callGraphQL(
+      gql`
+        mutation ($name: String!) {
+          createTask(data: { label: "Review", assignedTo: { create: { name: $name } } }) {
+            id
+          }
+        }
+      `,
+      { name: reviewer }
+    )
+    await page.goto(`http://localhost:3000/tasks/${createTask.id}`)
+    const assignee = page.getByRole('combobox', { name: 'Assigned To' })
+    const complete = page.getByRole('button', { name: 'Complete', exact: true })
+    const save = page.getByRole('button', { name: 'Save' })
+    const reset = page.getByRole('button', { name: 'Reset' })
+
+    await expect(assignee).toHaveValue(reviewer)
+    await assignee.clear()
+    await assignee.press('Tab')
+    await expect(save).toBeEnabled()
+    await expect(reset).toBeEnabled()
+    await complete.click()
+    const warning = page.getByRole('alertdialog', { name: 'Unsaved changes' })
+    await expect(warning).toBeVisible()
+    await warning.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(warning).toBeHidden()
+
+    await assignee.click()
+    await assignee.fill(reviewer)
+    await page.getByText(reviewer, { exact: true }).click()
+    await expect(save).toBeDisabled()
+    await expect(reset).toBeDisabled()
+    await complete.click()
+    await expect(page.getByRole('checkbox', { name: 'Is Complete' })).toBeChecked()
+    await expect(assignee).toHaveValue('')
+    await expect(save).toBeDisabled()
+    await expect(reset).toBeDisabled()
   })
 
   test('view related relationships on the item page filters the list view', async () => {

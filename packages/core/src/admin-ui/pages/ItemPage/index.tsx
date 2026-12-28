@@ -187,6 +187,7 @@ function ItemForm({
   listKey,
   initialValue,
   value,
+  hasChangedFields,
   onChange,
   itemLabel,
   onSaveSuccess,
@@ -197,6 +198,7 @@ function ItemForm({
   listKey: string
   initialValue: Record<string, unknown>
   value: Record<string, unknown>
+  hasChangedFields: boolean
   onChange: (value: Record<string, unknown>) => void
   itemLabel: string
   onSaveSuccess: (savedValue: Record<string, unknown>) => Promise<void>
@@ -262,8 +264,6 @@ function ItemForm({
       }
     })
   })
-
-  const hasChangedFields = useHasChanges('update', list.fields, value, initialValue)
 
   return (
     <Fragment>
@@ -352,6 +352,7 @@ export function ItemPage({ listKey }: ItemPageProps) {
     return deserializeItemToValue(list.fields, item)
   }, [list.fields, data?.item])
   const [value, setValue] = useState<Record<string, unknown> | null>(null)
+  const hasChangedFields = useHasChanges('update', list.fields, value, initialValue)
   const valueToReset = useRef(initialValue)
   useEffect(() => {
     const previousValue = valueToReset.current
@@ -359,7 +360,7 @@ export function ItemPage({ listKey }: ItemPageProps) {
     setValue(value => reconcileValue(value, previousValue, initialValue))
   }, [initialValue])
 
-  async function onSaveSuccess(savedValue: Record<string, unknown>) {
+  async function refetchItem(savedValue: Record<string, unknown>) {
     const previousValue = valueToReset.current
     valueToReset.current = savedValue
     try {
@@ -449,7 +450,13 @@ export function ItemPage({ listKey }: ItemPageProps) {
     const { navigation } = action.itemView
 
     if ((navigation === 'follow' && resultId === itemId) || navigation === 'refetch') {
-      await refetch()
+      // A clean form can still differ from initialValue (e.g. reformatted JSON).
+      // Reconcile against the form at action time to preserve only later edits.
+      if (value && !hasChangedFields) {
+        await refetchItem(value)
+      } else {
+        await refetch()
+      }
     } else if (navigation === 'follow' && resultId) {
       navigate(`/${list.path}/${resultId}`)
     } else {
@@ -467,7 +474,7 @@ export function ItemPage({ listKey }: ItemPageProps) {
           label={typeof pageLabel !== 'string' ? 'Loading...' : pageLabel}
           title={pageTitle}
           item={item ?? null}
-          value={value ?? initialValue}
+          hasChangedFields={hasChangedFields}
           initialValue={initialValue}
           onAction={onAction}
         />
@@ -513,8 +520,9 @@ export function ItemPage({ listKey }: ItemPageProps) {
               itemLabel={itemLabel}
               initialValue={initialValue}
               value={value}
+              hasChangedFields={hasChangedFields}
               onChange={setValue}
-              onSaveSuccess={onSaveSuccess}
+              onSaveSuccess={refetchItem}
             />
           )}
         </ColumnLayout>
