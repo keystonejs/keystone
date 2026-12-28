@@ -1,6 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { Fragment, useMemo, useState, useTransition } from 'react'
-import isDeepEqual from 'fast-deep-equal'
 
 import { ActionGroup } from '@keystar/ui/action-group'
 import { Breadcrumbs, Item } from '@keystar/ui/breadcrumbs'
@@ -28,7 +27,7 @@ export function ItemPageHeader({
   list,
   actions,
   item,
-  value,
+  hasChangedFields,
   initialValue,
   label,
   title = label,
@@ -37,7 +36,7 @@ export function ItemPageHeader({
   list: ListMeta
   actions: ActionMeta[]
   item: Record<string, unknown> | null
-  value: Record<string, unknown> | null
+  hasChangedFields: boolean
   initialValue: Record<string, unknown> | null
   label: string
   title: string
@@ -83,7 +82,7 @@ export function ItemPageHeader({
         <ItemActions
           list={list}
           item={item}
-          value={value}
+          hasChangedFields={hasChangedFields}
           initialValue={initialValue}
           actions={actions}
           onAction={onAction}
@@ -118,14 +117,14 @@ type ActionError = {
 function ItemActions({
   list,
   item,
-  value,
+  hasChangedFields,
   initialValue,
   actions,
   onAction,
 }: {
   list: ListMeta
   item: Record<string, unknown>
-  value: Record<string, unknown> | null
+  hasChangedFields: boolean
   initialValue: Record<string, unknown> | null
   actions: ActionMeta[]
   onAction: (action: ActionMeta, resultId: string | null) => Promise<void>
@@ -146,10 +145,6 @@ function ItemActions({
   const [isRunning, startAction] = useTransition()
   const itemLabel_ = item[list.labelField] ?? item.id
   const itemLabel = typeof itemLabel_ === 'string' ? itemLabel_ : (item.id as string)
-  const hasUnsavedChanges = useMemo(
-    () => value !== null && initialValue !== null && !isDeepEqual(value, initialValue),
-    [initialValue, value]
-  )
 
   const disabledKeys = useMemo(
     () =>
@@ -228,7 +223,7 @@ function ItemActions({
 
             setActiveAction(null)
 
-            if (hasUnsavedChanges) {
+            if (hasChangedFields) {
               setBlockedAction(action)
               return
             }

@@ -22,7 +22,7 @@ export function CreateItemPage({ listKey }: { listKey: string }) {
         <ItemPageHeader
           list={list}
           actions={[]}
-          value={null}
+          hasChangedFields={false}
           label="Create"
           title={`Create ${list.singular}`}
           item={null}

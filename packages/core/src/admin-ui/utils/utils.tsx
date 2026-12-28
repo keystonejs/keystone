@@ -106,10 +106,11 @@ export function serializeValueToOperationItem(
 export function useHasChanges(
   operation: 'create' | 'update',
   fields: Record<string, FieldMeta>,
-  value: Record<string, unknown>,
-  valueReference?: Record<string, unknown>
+  value: Record<string, unknown> | null,
+  valueReference?: Record<string, unknown> | null
 ) {
   return useMemo(() => {
+    if (value === null || valueReference === null) return false
     valueReference ??= makeDefaultValueState(fields)
 
     for (const fieldKey in fields) {

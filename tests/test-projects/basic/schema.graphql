@@ -252,6 +252,8 @@ type Mutation {
   updateTasks(data: [TaskUpdateArgs!]!): [Task]
   deleteTask(where: TaskWhereUniqueInput!): Task
   deleteTasks(where: [TaskWhereUniqueInput!]!): [Task]
+  completeTask(where: TaskWhereUniqueInput!): Task
+  completeTasks(data: [CompleteTaskArgs!]!): [Task]
   createPerson(data: PersonCreateInput!): Person
   createPeople(data: [PersonCreateInput!]!): [Person]
   updatePerson(where: PersonWhereUniqueInput!, data: PersonUpdateInput!): Person
@@ -264,6 +266,10 @@ type Mutation {
   updateSecretPlans(data: [SecretPlanUpdateArgs!]!): [SecretPlan]
   deleteSecretPlan(where: SecretPlanWhereUniqueInput!): SecretPlan
   deleteSecretPlans(where: [SecretPlanWhereUniqueInput!]!): [SecretPlan]
+}
+
+input CompleteTaskArgs {
+  where: TaskWhereUniqueInput!
 }
 
 type Query {
