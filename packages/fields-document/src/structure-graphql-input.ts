@@ -172,7 +172,9 @@ export async function getValueForUpdate(
       value: await getValueForUpdate(
         (schema.values as any)[key],
         value[key],
-        prevValue.discriminant === discriminant ? prevValue.value : getInitialPropsValue(schema),
+        prevValue.discriminant === discriminant
+          ? prevValue.value
+          : getInitialPropsValue((schema.values as any)[key]),
         context,
         path.concat('value')
       ),
