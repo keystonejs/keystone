@@ -402,6 +402,7 @@ export function useListItem(
   }, [list])
 
   return useQuery(query, {
+    fetchPolicy: 'cache-and-network',
     errorPolicy: 'all',
     skip: itemId === null,
     variables: {
