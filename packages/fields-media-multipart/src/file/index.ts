@@ -13,6 +13,7 @@ import { g, selectItem } from '@keystone-6/core'
 import { merge } from '../resolve-hooks.ts'
 import type { InferValueFromArg, InferValueFromInputType } from '@keystone-6/core/graphql-ts'
 import { randomBytes } from 'node:crypto'
+import { Transform } from 'node:stream'
 import { Upload } from '../upload.ts'
 
 export type FieldTypeInfo = {
@@ -73,12 +74,27 @@ async function inputResolver(
   const upload = await data.upload
   const stream = upload.createReadStream()
   let filesize = 0
-  stream.on('data', data => {
-    filesize += data.length
+  // Count bytes through a Transform instead of a 'data' listener on the upload
+  // stream itself: a 'data' listener puts the stream into flowing mode, so any
+  // bytes emitted while transformName or storage.put is still waiting (both
+  // may be async) would be counted but never reach storage. Piping into a
+  // Transform buffers with backpressure until storage starts reading.
+  const countingStream = new Transform({
+    transform(chunk, _encoding, callback) {
+      filesize += chunk.length
+      callback(null, chunk)
+    },
   })
+  stream.on('error', error => countingStream.destroy(error))
+  stream.pipe(countingStream)
 
   const filename = await transformName(upload.filename)
-  await storage.put(filename, stream, { contentType: 'application/octet-stream' }, context)
+  await storage.put(
+    filename,
+    countingStream,
+    { contentType: 'application/octet-stream' },
+    context
+  )
   return { filename, filesize }
 }
 
