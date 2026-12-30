@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 
 import { Button, ButtonGroup } from '@keystar/ui/button'
 import { AlertDialog, Dialog, useDialogContainer } from '@keystar/ui/dialog'
@@ -26,6 +26,22 @@ export function ActionDialog({
   tone?: 'critical' | 'neutral'
   onConfirm: (actionArgValue: Record<string, unknown>) => Promise<void>
 }) {
+  // A closing dialog can still deliver a second confirm click with the
+  // callbacks from before the first one started, so guard here with a ref
+  // rather than relying on the caller's pending state. Reset on failure
+  // so the user can retry from the same dialog.
+  const confirming = useRef(false)
+  async function confirmOnce(value: Record<string, unknown>) {
+    if (confirming.current) return
+    confirming.current = true
+    try {
+      await onConfirm(value)
+    } catch (error) {
+      confirming.current = false
+      throw error
+    }
+  }
+
   const fields = useMemo(() => getActionFieldArgFields(action), [action])
   const fieldEntries = Object.entries(fields)
   const hasFields = fieldEntries.length > 0
@@ -37,7 +53,7 @@ export function ActionDialog({
         title={title}
         cancelLabel="Cancel"
         primaryActionLabel={confirmLabel}
-        onPrimaryAction={() => onConfirm({})}
+        onPrimaryAction={() => confirmOnce({})}
       >
         <Text>{prompt}</Text>
       </AlertDialog>
@@ -50,7 +66,7 @@ export function ActionDialog({
       title={title}
       prompt={prompt}
       confirmLabel={confirmLabel}
-      onConfirm={onConfirm}
+      onConfirm={confirmOnce}
     />
   )
 }
