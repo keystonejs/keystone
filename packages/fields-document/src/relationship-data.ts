@@ -111,7 +111,7 @@ export async function fetchRelationshipData(
     variables: { ids },
   })) as { items: { [idFieldAlias]: string | number; [labelFieldAlias]: string }[] }
 
-  const itemsById = new Map(
+  const itemsById = new Map<string, { id: string | number; label: string; data: object }>(
     (Array.isArray(value.items) ? value.items : []).map(
       ({ [labelFieldAlias]: label, [idFieldAlias]: id, ...data }) => [
         String(id),
