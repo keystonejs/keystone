@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { text } from '@keystone-6/core/fields'
-import { document } from '@keystone-6/fields-document'
+import { document, structure } from '@keystone-6/fields-document'
 import { list } from '@keystone-6/core'
 import { component, fields } from '@keystone-6/fields-document/component-blocks'
 import { query } from '../../run-field.ts'
@@ -18,6 +18,14 @@ const runner = setupTestRunner({
       Post: list({
         access: allowAll,
         fields: {
+          authors: structure({
+            schema: fields.relationship({
+              listKey: 'Author',
+              label: 'Authors',
+              many: true,
+              selection: 'id name',
+            }),
+          }),
           content: document({
             relationships: {
               mention: {
@@ -268,6 +276,31 @@ describe('Document field type', () => {
       bio[1].children[1].data = { id: charlie.id.toString() }
 
       expect(_dave.bio.document).toEqual(bio)
+    })
+  )
+
+  test(
+    'hydrateRelationships: true - unreadable to-many references are kept',
+    runner(async ({ context }) => {
+      const { alice, bob, charlie } = await initData({ context })
+      const post = await context.db.Post.createOne({
+        data: {
+          authors: [{ id: alice.id }, { id: charlie.id }, { id: bob.id }],
+        },
+        select: { id: true },
+      })
+
+      const _post = await query(context).post<{ authors: { json: unknown } }>({
+        where: { id: post.id.toString() },
+        query: 'authors { json(hydrateRelationships: true) }',
+      })
+      // Access denied on charlie; the reference is kept as { id } in place,
+      // matching the to-one behaviour, instead of being dropped.
+      expect(_post.authors.json).toEqual([
+        { id: alice.id.toString(), label: 'Alice', data: { id: alice.id, name: 'Alice' } },
+        { id: charlie.id.toString() },
+        { id: bob.id.toString(), label: 'Bob', data: { id: bob.id, name: 'Bob' } },
+      ])
     })
   )
 

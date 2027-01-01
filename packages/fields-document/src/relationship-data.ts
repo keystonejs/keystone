@@ -111,11 +111,19 @@ export async function fetchRelationshipData(
     variables: { ids },
   })) as { items: { [idFieldAlias]: string | number; [labelFieldAlias]: string }[] }
 
-  return Array.isArray(value.items)
-    ? value.items.map(({ [labelFieldAlias]: label, [idFieldAlias]: id, ...data }) => {
-        return { id, label, data }
-      })
-    : []
+  const itemsById = new Map<string, { id: string | number; label: string; data: object }>(
+    (Array.isArray(value.items) ? value.items : []).map(
+      ({ [labelFieldAlias]: label, [idFieldAlias]: id, ...data }) => [
+        String(id),
+        { id, label, data },
+      ]
+    )
+  )
+
+  // Keep references the query could not read (access denied or dangling)
+  // as { id }, like the to-one path, so saving the hydrated value does
+  // not silently drop them. Original order and duplicates are preserved.
+  return ids.map(id => itemsById.get(String(id)) ?? { id, label: undefined, data: undefined })
 }
 
 async function fetchDataForOne(
